@@ -39,6 +39,9 @@ jobs:
         if: env.HAS_CF == 'true'
         uses: cloudflare/wrangler-action@v3
         with:
+          # v4 is required for assets-only Workers (no "main" script).
+          # The action otherwise pins an old wrangler that demands an entry-point.
+          wranglerVersion: "4"
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: deploy
