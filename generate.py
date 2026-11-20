@@ -149,10 +149,10 @@ def render(now, weather, events):
 
     M = 36  # margin
 
-    # ---- Header: weekday + date (left), clock (right) ----
-    d.text((M, 20), now.strftime("%A"), font=f_day, fill=BLACK)
-    d.text((M, 78), now.strftime("%d %B %Y"), font=f_date, fill=BLACK)
-    d.text((M, 112), "Updated " + now.strftime("%H:%M %Z"),
+    # ---- Header: day + date (left), clock (right) ----
+    # e.g. "FRI 20.11.2026"
+    d.text((M, 24), now.strftime("%a %d.%m.%Y").upper(), font=f_day, fill=BLACK)
+    d.text((M, 86), "Updated " + now.strftime("%H:%M %Z"),
            font=f_small, fill=BLACK)
 
     clock = now.strftime("%H:%M")
