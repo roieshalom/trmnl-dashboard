@@ -1,0 +1,17 @@
+{
+  // Cloudflare Worker that serves ONLY static files (no server code).
+  // `wrangler deploy` uploads everything in ./public and serves it at
+  // https://trmnl-dashboard.roiesh.workers.dev
+  //
+  // "name" must match your .workers.dev subdomain's project name.
+  "name": "trmnl-dashboard",
+  "compatibility_date": "2026-11-01",
+
+  // Serve the generated dashboard as static assets.
+  // Files map to URLs by path: public/api/display -> /api/display,
+  // public/images/trmnl-*.png -> /images/trmnl-*.png, etc.
+  // The public/_headers file controls Content-Type and caching.
+  "assets": {
+    "directory": "./public"
+  }
+}

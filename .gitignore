@@ -5,7 +5,10 @@ __pycache__/
 venv/
 .DS_Store
 
-# The generated dashboard (public/api/display, public/api/setup,
-# public/images/*.png) IS committed -- that commit is what makes Cloudflare
-# auto-deploy. So it is intentionally NOT ignored here.
+# The dashboard is generated in CI and deployed straight to Cloudflare with
+# wrangler, so the generated files are never committed. The repo stays tiny.
+public/api/display
+public/api/setup
+public/images/*.png
 node_modules/
+.wrangler/

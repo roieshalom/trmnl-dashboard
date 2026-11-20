@@ -1,20 +1,14 @@
 name: Update TRMNL dashboard
 
-# Regenerates the dashboard and commits it. Cloudflare Pages is connected to
-# this repo, so each commit auto-deploys to your live URL.
+# Regenerates the dashboard and deploys it straight to Cloudflare Workers with
+# wrangler (Direct Upload). This does NOT rely on Git auto-deploy and does NOT
+# count against Cloudflare's monthly build quota.
 on:
   schedule:
     - cron: "*/30 * * * *"   # every 30 minutes (UTC)
   push:
-    branches: [main]
-    # Don't re-trigger on the Action's OWN commit (it only touches these paths).
-    paths-ignore:
-      - "public/api/**"
-      - "public/images/**"
-  workflow_dispatch:          # lets you run it by hand from the Actions tab
-
-permissions:
-  contents: write             # needed to push the generated commit
+    branches: [main]          # also redeploy when you change the code
+  workflow_dispatch:          # run by hand from the Actions tab
 
 concurrency:
   group: update-dashboard
@@ -23,6 +17,9 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
+    # Exposes "is the Cloudflare token set?" so we can skip deploy before setup.
+    env:
+      HAS_CF: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
     steps:
       - name: Check out the repository
         uses: actions/checkout@v4
@@ -35,32 +32,19 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Generate the dashboard
+      - name: Generate the dashboard into public/
         run: python generate.py
 
-      - name: Commit and push the updated dashboard
+      - name: Deploy to Cloudflare Workers (static assets)
+        if: env.HAS_CF == 'true'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy
+
+      - name: Secrets not set yet
+        if: env.HAS_CF != 'true'
         run: |
-          git config user.name  "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add public/api public/images
-          if git diff --staged --quiet; then
-            echo "Nothing changed."
-            exit 0
-          fi
-          # NOTE: no "[skip ci]" here. Cloudflare's Git integration treats that
-          # tag as "skip this deployment", so it would stop the live site from
-          # updating. GitHub re-triggering is already prevented by paths-ignore
-          # (this commit only touches public/api/** and public/images/**).
-          git commit -m "Update dashboard $(date -u +'%Y-%m-%d %H:%M UTC')"
-          # If the branch moved while we were working, rebase our commit on top
-          # (keeping our freshly generated files) and retry the push a few times.
-          for attempt in 1 2 3 4 5; do
-            if git push; then
-              echo "Pushed on attempt $attempt."
-              exit 0
-            fi
-            echo "Push rejected; rebasing and retrying ($attempt)..."
-            git pull --rebase -X theirs origin main
-          done
-          echo "Could not push after several attempts." >&2
-          exit 1
+          echo "::warning::Skipped deploy — add the CLOUDFLARE_API_TOKEN and"
+          echo "::warning::CLOUDFLARE_ACCOUNT_ID repository secrets, then re-run."
