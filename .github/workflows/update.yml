@@ -1,11 +1,20 @@
 name: Update TRMNL dashboard
 
-# Regenerates the dashboard every 30 minutes and deploys it to Cloudflare Pages
-# via Direct Upload (wrangler), which does NOT use Cloudflare's monthly build quota.
+# Regenerates the dashboard and commits it. Cloudflare Pages is connected to
+# this repo, so each commit auto-deploys to your live URL.
 on:
   schedule:
     - cron: "*/30 * * * *"   # every 30 minutes (UTC)
+  push:
+    branches: [main]
+    # Don't re-trigger on the Action's OWN commit (it only touches these paths).
+    paths-ignore:
+      - "public/api/**"
+      - "public/images/**"
   workflow_dispatch:          # lets you run it by hand from the Actions tab
+
+permissions:
+  contents: write             # needed to push the generated commit
 
 concurrency:
   group: update-dashboard
@@ -26,16 +35,17 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Generate the dashboard into public/
-        env:
-          # Set this in GitHub: Settings -> Secrets and variables -> Actions
-          # -> Variables -> New variable, name BASE_URL, value your pages.dev URL.
-          BASE_URL: ${{ vars.BASE_URL }}
+      - name: Generate the dashboard
         run: python generate.py
 
-      - name: Deploy public/ to Cloudflare Pages
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy public --project-name=trmnl-dashboard --branch=main
+      - name: Commit and push the updated dashboard
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add public/api public/images
+          if git diff --staged --quiet; then
+            echo "Nothing changed."
+          else
+            git commit -m "Update dashboard $(date -u +'%Y-%m-%d %H:%M UTC') [skip ci]"
+            git push
+          fi

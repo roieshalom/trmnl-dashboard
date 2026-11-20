@@ -5,8 +5,7 @@ __pycache__/
 venv/
 .DS_Store
 
-# Generated at runtime by the Action and deployed straight to Cloudflare --
-# never committed, so the repo stays small forever.
-public/api/display
-public/images/*.png
+# The generated dashboard (public/api/display, public/api/setup,
+# public/images/*.png) IS committed -- that commit is what makes Cloudflare
+# auto-deploy. So it is intentionally NOT ignored here.
 node_modules/

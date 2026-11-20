@@ -4,6 +4,10 @@
   Content-Type: application/json
   Cache-Control: no-cache, no-store, must-revalidate
 
+/api/setup
+  Content-Type: application/json
+  Cache-Control: no-cache, no-store, must-revalidate
+
 # Images have unique names each run, so they can be cached briefly.
 /images/*
   Cache-Control: public, max-age=300

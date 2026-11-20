@@ -12,6 +12,8 @@ this script every 30 minutes and commits the result back to the repo.
 """
 
 import glob
+import hashlib
+import io
 import json
 import os
 from datetime import datetime
@@ -23,11 +25,12 @@ from PIL import Image, ImageDraw, ImageFont
 # ---------------------------------------------------------------------------
 # CONFIG  --  the only lines you might need to edit
 # ---------------------------------------------------------------------------
-# The public address Cloudflare Pages serves this project at. The GitHub Action
-# passes it in via the BASE_URL variable; the default here is the fallback.
-# After you create the Cloudflare Pages project, set this (or the BASE_URL
-# GitHub Actions variable) to your real "...pages.dev" address.
-BASE_URL = os.environ.get("BASE_URL", "https://trmnl-dashboard.pages.dev")
+# The public address Cloudflare serves this project at (no trailing slash).
+BASE_URL = os.environ.get(
+    "BASE_URL", "https://trmnl-dashboard.roiesh.workers.dev"
+).rstrip("/")
+
+MAX_PNG_BYTES = 90_000   # keep the image comfortably under 90 KB
 
 # Berlin. (Open-Meteo needs the coordinates; the clock uses the timezone.)
 LATITUDE   = 52.52
@@ -90,7 +93,7 @@ def get_weather():
         "latitude": LATITUDE,
         "longitude": LONGITUDE,
         "current": "temperature_2m,weather_code",
-        "daily": "temperature_2m_max,temperature_2m_min",
+        "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max",
         "timezone": TIMEZONE,
         "forecast_days": 1,
     }
@@ -99,11 +102,13 @@ def get_weather():
         r.raise_for_status()
         d = r.json()
         code = int(d["current"]["weather_code"])
+        rain = d["daily"]["precipitation_probability_max"][0]
         return {
             "temp": round(d["current"]["temperature_2m"]),
             "desc": WMO.get(code, "Unknown"),
             "high": round(d["daily"]["temperature_2m_max"][0]),
             "low": round(d["daily"]["temperature_2m_min"][0]),
+            "rain": None if rain is None else int(rain),
         }
     except Exception as exc:
         print(f"Weather fetch failed: {exc}")
@@ -163,8 +168,9 @@ def render(now, weather, events):
         d.text((M, 224), temp, font=f_temp, fill=BLACK)
         tw = text_width(d, temp, f_temp)
         d.text((M + tw + 28, 246), weather["desc"], font=f_body, fill=BLACK)
+        rain_txt = "--" if weather["rain"] is None else f"{weather['rain']}%"
         d.text((M + tw + 28, 288),
-               f"High {weather['high']}°   Low {weather['low']}°",
+               f"High {weather['high']}°   Low {weather['low']}°   Rain {rain_txt}",
                font=f_body, fill=BLACK)
     else:
         d.text((M, 244), "Weather unavailable", font=f_body, fill=BLACK)
@@ -199,29 +205,57 @@ def main():
 
     bitmap = render(now, weather, events)
 
-    # Unique filename each run so the device never serves a cached image.
-    stamp = now.strftime("%Y%m%d-%H%M%S")
-    filename = f"screen-{stamp}.png"
+    # Encode the PNG once, in memory, so we can hash the exact bytes.
+    buf = io.BytesIO()
+    bitmap.save(buf, format="PNG", optimize=True)
+    png_bytes = buf.getvalue()
 
-    # Keep the repo lean: remove previous screen-*.png before writing the new one.
-    for old in glob.glob(os.path.join(IMAGES_DIR, "screen-*.png")):
+    if len(png_bytes) > MAX_PNG_BYTES:
+        print(f"WARNING: image is {len(png_bytes)} bytes (> {MAX_PNG_BYTES}).")
+
+    # Filename = short content hash, so it changes only when the picture changes
+    # and stays well under the TRMNL's 31-character limit.
+    digest = hashlib.sha256(png_bytes).hexdigest()[:16]
+    filename = f"trmnl-{digest}.png"          # e.g. trmnl-1a2b3c4d5e6f7a8b.png (23 chars)
+
+    # Keep the working tree to one screen image: drop old ones first.
+    for old in glob.glob(os.path.join(IMAGES_DIR, "trmnl-*.png")):
         os.remove(old)
 
     out_path = os.path.join(IMAGES_DIR, filename)
-    bitmap.save(out_path)
+    with open(out_path, "wb") as fh:
+        fh.write(png_bytes)
     # Stable copy for the index.html web preview only (device never uses this).
-    bitmap.save(os.path.join(IMAGES_DIR, "latest.png"))
-    print(f"Wrote image: {out_path}")
+    with open(os.path.join(IMAGES_DIR, "latest.png"), "wb") as fh:
+        fh.write(png_bytes)
+    print(f"Wrote image: {out_path} ({len(png_bytes)} bytes)")
 
+    image_url = f"{BASE_URL}/images/{filename}"
+
+    # api/display -- what the TRMNL polls every refresh_rate seconds.
     display = {
         "status": 0,
-        "image_url": f"{BASE_URL}/images/{filename}",
+        "image_url": image_url,
         "filename": filename,
         "refresh_rate": REFRESH_RATE,
     }
     with open(os.path.join(API_DIR, "display"), "w") as fh:
         json.dump(display, fh, indent=2)
     print("Wrote api/display ->", json.dumps(display))
+
+    # api/setup -- some BYOS firmware calls this once on first boot to register.
+    # Static values are fine: the static display endpoint ignores the api_key.
+    setup = {
+        "status": 200,
+        "api_key": "trmnl-static-key",
+        "friendly_id": "TRMNL01",
+        "image_url": image_url,
+        "filename": filename,
+        "message": "Welcome to your TRMNL dashboard",
+    }
+    with open(os.path.join(API_DIR, "setup"), "w") as fh:
+        json.dump(setup, fh, indent=2)
+    print("Wrote api/setup")
 
 
 if __name__ == "__main__":
