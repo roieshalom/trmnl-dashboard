@@ -45,7 +45,18 @@ jobs:
           git add public/api public/images
           if git diff --staged --quiet; then
             echo "Nothing changed."
-          else
-            git commit -m "Update dashboard $(date -u +'%Y-%m-%d %H:%M UTC') [skip ci]"
-            git push
+            exit 0
           fi
+          git commit -m "Update dashboard $(date -u +'%Y-%m-%d %H:%M UTC') [skip ci]"
+          # If the branch moved while we were working, rebase our commit on top
+          # (keeping our freshly generated files) and retry the push a few times.
+          for attempt in 1 2 3 4 5; do
+            if git push; then
+              echo "Pushed on attempt $attempt."
+              exit 0
+            fi
+            echo "Push rejected; rebasing and retrying ($attempt)..."
+            git pull --rebase -X theirs origin main
+          done
+          echo "Could not push after several attempts." >&2
+          exit 1
