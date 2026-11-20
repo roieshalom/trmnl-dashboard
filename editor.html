@@ -88,10 +88,15 @@
             <option value="weather_forecast">Forecast (hi/lo/rain)</option>
             <option value="text">Text</option>
             <option value="daily_pun">Daily pun (DE)</option>
+            <option value="image">Image (daily)</option>
           </select>
         </div>
         <div class="row" id="rowFormat"><label>Date format</label><input id="wFormat" placeholder="%a %d.%m.%Y"></div>
         <div class="row" id="rowContent"><label>Text</label><input id="wContent"></div>
+        <div class="row" id="rowImgSrc"><label>Image source</label>
+          <select id="iSource"><option value="picsum">Daily photo</option><option value="url">Custom URL</option></select></div>
+        <div class="row" id="rowImgUrl"><label>Image URL</label><input id="iUrl" placeholder="https://..."></div>
+        <div class="row" id="rowImgContrast"><label>High contrast</label><input id="iContrast" type="checkbox" style="flex:0;"></div>
         <div class="grid4">
           <div class="cell"><label>Column</label><input id="wCol" type="number" min="0"></div>
           <div class="cell"><label>Row</label><input id="wRow" type="number" min="0"></div>
@@ -170,7 +175,7 @@ function drawGrid(){
     l.style.cssText=`left:0;top:${r*ch}px;width:${STAGE_W}px;height:1px`; stage.appendChild(l); }
 }
 
-const TYPE_LABEL = {date:'Date', weather_now:'Weather', weather_forecast:'Forecast', text:'Text', daily_pun:'Pun'};
+const TYPE_LABEL = {date:'Date', weather_now:'Weather', weather_forecast:'Forecast', text:'Text', daily_pun:'Pun', image:'Image'};
 
 // Live data so the wireframe shows real values (not just labels).
 let wx = null;
@@ -210,6 +215,7 @@ function widgetText(w){
   if(w.type==='weather_now') return wx ? `${wx.temp}°  ${wx.desc}` : 'Weather…';
   if(w.type==='weather_forecast') return wx ? `H ${wx.high}°  L ${wx.low}°  R ${wx.rain==null?'--':wx.rain+'%'}` : 'Forecast…';
   if(w.type==='daily_pun') return 'Witz des Tages (flip to preview)';
+  if(w.type==='image') return ((w.options&&w.options.source)==='url'?'Custom image':'Daily photo')+' (flip to preview)';
   return w.type;
 }
 function drawWidgets(){
@@ -285,6 +291,12 @@ function showInspector(){
   wContent.value=(w.options&&w.options.content)||'';
   rowFormat.style.display = w.type==='date' ? 'flex':'none';
   rowContent.style.display = w.type==='text' ? 'flex':'none';
+  iSource.value=(w.options&&w.options.source)||'picsum';
+  iUrl.value=(w.options&&w.options.url)||'';
+  iContrast.checked=!(w.options&&w.options.contrast===false);
+  rowImgSrc.style.display = w.type==='image' ? 'flex':'none';
+  rowImgContrast.style.display = w.type==='image' ? 'flex':'none';
+  rowImgUrl.style.display = (w.type==='image' && iSource.value==='url') ? 'flex':'none';
   const st=w.style||{};
   sAlign.value=st.align||'left';
   sWeight.value=st.weight||(w.type==='date'?'bold':'regular');
@@ -303,6 +315,7 @@ function updateCurrent(){
   w.type=wType.value; w.options=w.options||{};
   if(w.type==='date') w.options={format:wFormat.value||undefined};
   else if(w.type==='text') w.options={content:wContent.value||'Text'};
+  else if(w.type==='image') w.options={source:iSource.value, url:iSource.value==='url'?(iUrl.value||''):undefined, contrast:iContrast.checked};
   else w.options={};
   const simple=(w.type==='date'||w.type==='text');
   const st={};
@@ -317,7 +330,7 @@ function updateCurrent(){
   drawWidgets(); showInspector();
 }
 ['change','input'].forEach(ev=>{
-  [wType,wCol,wRow,wCols,wRows,wFormat,wContent,sAlign,sWeight,sSize,sPad,sBorder].forEach(el=>el.addEventListener(ev, updateCurrent));
+  [wType,wCol,wRow,wCols,wRows,wFormat,wContent,iSource,iUrl,iContrast,sAlign,sWeight,sSize,sPad,sBorder].forEach(el=>el.addEventListener(ev, updateCurrent));
 });
 btnDelete.onclick=()=>{ layout.widgets=layout.widgets.filter(w=>w.id!==selected); selected=null;
   drawWidgets(); showInspector(); setStatus('Deleted'); };

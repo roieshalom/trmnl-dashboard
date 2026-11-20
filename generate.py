@@ -20,7 +20,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 import requests
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 # ---------------------------------------------------------------------------
 # Paths / config
@@ -267,6 +267,33 @@ def draw_daily_pun(d, rect, opts, ctx, style):
         cy += lh
 
 
+def draw_image(d, rect, opts, ctx, style):
+    """Fetch an image, dither it to crisp 1-bit, and fit it to the box."""
+    x, y, w, h = rect
+    canvas = ctx["img"]
+    source = opts.get("source", "picsum")
+    if source == "url" and opts.get("url"):
+        url = opts["url"]
+    else:
+        day = ctx["now"].strftime("%Y%m%d")     # same photo all day, new each day
+        url = f"https://picsum.photos/seed/{day}/{max(2, w)}/{max(2, h)}"
+    try:
+        r = requests.get(url, timeout=25)
+        r.raise_for_status()
+        pic = Image.open(io.BytesIO(r.content))
+        pic = ImageOps.fit(pic, (max(1, w), max(1, h))).convert("L")  # cover+crop
+        if opts.get("contrast", True):
+            pic = ImageOps.autocontrast(pic, cutoff=1)
+        if opts.get("invert", False):
+            pic = ImageOps.invert(pic)
+        bw = pic.convert("1").convert("L")       # Floyd-Steinberg dither -> 0/255
+        canvas.paste(bw, (x, y))
+    except Exception as exc:
+        print(f"Image fetch failed: {exc}")
+        f = fit_font(d, "Image unavailable", w, h * 0.2, "regular", start=h * 0.18)
+        draw_line(d, "Image unavailable", x, y + h // 2, w, f, "center")
+
+
 def draw_weather_now(d, rect, opts, ctx, style):
     x, y, w, h = rect
     align = style.get("align", "left")
@@ -326,6 +353,7 @@ WIDGETS = {
     "weather_forecast": draw_weather_forecast,
     "text": draw_text,
     "daily_pun": draw_daily_pun,
+    "image": draw_image,
 }
 
 
@@ -342,6 +370,7 @@ def render(layout, ctx):
     img = Image.new("L", (W, H), 255)
     d = ImageDraw.Draw(img)
     cw, ch = W / cols, H / rows
+    ctx["img"] = img                         # so image widgets can paste onto it
 
     for wdg in layout.get("widgets", []):
         style = wdg.get("style") or {}
