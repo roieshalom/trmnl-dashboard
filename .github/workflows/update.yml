@@ -47,7 +47,11 @@ jobs:
             echo "Nothing changed."
             exit 0
           fi
-          git commit -m "Update dashboard $(date -u +'%Y-%m-%d %H:%M UTC') [skip ci]"
+          # NOTE: no "[skip ci]" here. Cloudflare's Git integration treats that
+          # tag as "skip this deployment", so it would stop the live site from
+          # updating. GitHub re-triggering is already prevented by paths-ignore
+          # (this commit only touches public/api/** and public/images/**).
+          git commit -m "Update dashboard $(date -u +'%Y-%m-%d %H:%M UTC')"
           # If the branch moved while we were working, rebase our commit on top
           # (keeping our freshly generated files) and retry the push a few times.
           for attempt in 1 2 3 4 5; do
