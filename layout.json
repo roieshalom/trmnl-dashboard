@@ -42,6 +42,17 @@
       "cols": 1,
       "rows": 1,
       "options": {}
+    },
+    {
+      "id": "wvsjci",
+      "type": "text",
+      "col": 0,
+      "row": 1,
+      "cols": 6,
+      "rows": 2,
+      "options": {
+        "content": "HELLO WORLD"
+      }
     }
   ]
 }
