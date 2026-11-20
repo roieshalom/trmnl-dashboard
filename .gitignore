@@ -1,0 +1,12 @@
+# Local Python junk -- never committed
+__pycache__/
+*.pyc
+.venv/
+venv/
+.DS_Store
+
+# Generated at runtime by the Action and deployed straight to Cloudflare --
+# never committed, so the repo stays small forever.
+public/api/display
+public/images/*.png
+node_modules/

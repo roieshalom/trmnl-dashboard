@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>TRMNL Dashboard</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    body { font-family: system-ui, sans-serif; background: #111; color: #eee;
+           display: grid; place-items: center; min-height: 100vh; margin: 0; }
+    .card { text-align: center; }
+    img { image-rendering: pixelated; border: 1px solid #444; max-width: 90vw; }
+    a { color: #6cf; }
+    p { color: #aaa; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>TRMNL Dashboard</h1>
+    <p>Latest render (updates every 30 minutes):</p>
+    <img src="images/latest.png" alt="dashboard preview"
+         onerror="this.style.display='none'">
+    <p><a href="api/display">View api/display JSON</a></p>
+  </div>
+</body>
+</html>

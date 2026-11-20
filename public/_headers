@@ -1,0 +1,9 @@
+# Cloudflare Pages header rules.
+# Force the TRMNL to always re-read fresh JSON, and label it as JSON.
+/api/display
+  Content-Type: application/json
+  Cache-Control: no-cache, no-store, must-revalidate
+
+# Images have unique names each run, so they can be cached briefly.
+/images/*
+  Cache-Control: public, max-age=300

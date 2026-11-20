@@ -1,0 +1,41 @@
+name: Update TRMNL dashboard
+
+# Regenerates the dashboard every 30 minutes and deploys it to Cloudflare Pages
+# via Direct Upload (wrangler), which does NOT use Cloudflare's monthly build quota.
+on:
+  schedule:
+    - cron: "*/30 * * * *"   # every 30 minutes (UTC)
+  workflow_dispatch:          # lets you run it by hand from the Actions tab
+
+concurrency:
+  group: update-dashboard
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Generate the dashboard into public/
+        env:
+          # Set this in GitHub: Settings -> Secrets and variables -> Actions
+          # -> Variables -> New variable, name BASE_URL, value your pages.dev URL.
+          BASE_URL: ${{ vars.BASE_URL }}
+        run: python generate.py
+
+      - name: Deploy public/ to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy public --project-name=trmnl-dashboard --branch=main
