@@ -33,7 +33,12 @@
   .grid4 .cell label { display:block; font-size:11px; color:#666; }
   .grid4 .cell input { width:100%; }
   .hint { font-size:12px; color:#888; margin:8px 0 0; }
-  #preview { width:100%; border:1px solid var(--line); border-radius:8px; image-rendering:pixelated; background:#fff; display:block; }
+  .flip { perspective:1800px; width:720px; height:432px; margin:0 auto; }
+  .flip-inner { position:relative; width:100%; height:100%; transition:transform .75s cubic-bezier(.45,.12,.2,1); transform-style:preserve-3d; }
+  .flip-inner.flipped { transform:rotateY(180deg); }
+  .face { position:absolute; inset:0; backface-visibility:hidden; -webkit-backface-visibility:hidden; }
+  .face.back { transform:rotateY(180deg); border:2px solid #222; background:#fff; }
+  #preview { width:100%; height:100%; object-fit:contain; image-rendering:pixelated; background:#fff; display:block; }
   .muted { color:#999; font-size:12px; }
   .danger { color:#b91c1c; border-color:#f3b4b4; }
 </style>
@@ -44,7 +49,6 @@
   <span class="muted">drag on the grid to add a widget</span>
   <span class="spacer"></span>
   <span id="status">Loading…</span>
-  <button id="btnPreview">Preview</button>
   <button id="btnSave">Save</button>
   <button id="btnPublish" class="primary">Publish</button>
 </header>
@@ -52,14 +56,15 @@
 <main>
   <div>
     <div class="panel">
-      <h2>Layout (800 × 480)</h2>
-      <div id="stage"><div id="marquee"></div></div>
-      <p class="hint">Drag across empty cells to create a widget. Click a widget to edit it.</p>
-    </div>
-    <div class="panel" style="margin-top:18px;">
-      <h2>Live preview (actual render)</h2>
-      <img id="preview" alt="Press Preview to render" />
-      <p class="hint muted">Preview runs the real renderer with live weather. Publish deploys it to your device.</p>
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+        <h2 style="margin:0;">Layout (800 × 480)</h2>
+        <button id="btnFlip">Show preview&nbsp;⟳</button>
+      </div>
+      <div class="flip"><div class="flip-inner" id="flipInner">
+        <div class="face front"><div id="stage"><div id="marquee"></div></div></div>
+        <div class="face back"><img id="preview" alt="rendering…"></div>
+      </div></div>
+      <p class="hint" id="faceHint">Drag across empty cells to create a widget. Click a widget to edit it.</p>
     </div>
   </div>
 
@@ -248,9 +253,20 @@ async function post(path){
 }
 btnSave.onclick=async()=>{ try{ setStatus('Saving…'); await post('/save'); setStatus('Saved layout.json'); }
   catch(e){ setStatus('Save failed: '+e.message, true); } };
-btnPreview.onclick=async()=>{ try{ setStatus('Rendering…'); await post('/preview');
-  document.getElementById('preview').src='/preview.png?t='+Date.now(); setStatus('Preview updated'); }
-  catch(e){ setStatus('Preview failed: '+e.message, true); } };
+let flipped=false;
+async function showPreview(){
+  try{ setStatus('Rendering…'); btnFlip.disabled=true; await post('/preview');
+    const img=document.getElementById('preview');
+    await new Promise(res=>{ img.onload=res; img.onerror=res; img.src='/preview.png?t='+Date.now(); });
+    flipped=true; flipInner.classList.add('flipped'); btnFlip.innerHTML='Show editor&nbsp;⟳';
+    document.getElementById('faceHint').textContent='Showing the live render — flip back to keep editing.';
+    setStatus('Preview updated');
+  }catch(e){ setStatus('Preview failed: '+e.message, true); }
+  finally{ btnFlip.disabled=false; }
+}
+function showEditor(){ flipped=false; flipInner.classList.remove('flipped'); btnFlip.innerHTML='Show preview&nbsp;⟳';
+  document.getElementById('faceHint').textContent='Drag across empty cells to create a widget. Click a widget to edit it.'; }
+btnFlip.onclick=()=> flipped ? showEditor() : showPreview();
 btnPublish.onclick=async()=>{ if(!confirm('Publish this layout to your live device?')) return;
   try{ setStatus('Publishing…'); const j=await post('/publish');
     setStatus(j.unchanged?'Nothing changed to publish':'Published ✓ — deploying'); }
