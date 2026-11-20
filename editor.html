@@ -102,7 +102,16 @@
         <div class="cell"><label>Width (cols)</label><input id="wCols" type="number" min="1"></div>
         <div class="cell"><label>Height (rows)</label><input id="wRows" type="number" min="1"></div>
       </div>
-      <button id="btnDelete" class="danger" style="margin-top:10px; width:100%;">Delete widget</button>
+      <h2 style="margin:16px 0 8px;">Style</h2>
+      <div class="row"><label>Align</label>
+        <select id="sAlign"><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></div>
+      <div class="row" id="rowWeight"><label>Weight</label>
+        <select id="sWeight"><option value="bold">Bold</option><option value="regular">Regular</option></select></div>
+      <div class="row" id="rowSize"><label>Text size</label><input id="sSize" type="number" min="0" placeholder="0 = auto"></div>
+      <div class="row"><label>Padding</label><input id="sPad" type="number" min="0"></div>
+      <div class="row"><label>Border</label>
+        <select id="sBorder"><option value="inherit">Default</option><option value="on">On</option><option value="off">Off</option></select></div>
+      <button id="btnDelete" class="danger" style="margin-top:12px; width:100%;">Delete widget</button>
     </div>
   </aside>
 </main>
@@ -193,6 +202,9 @@ function drawWidgets(){
   for(const w of layout.widgets){
     const d=document.createElement('div'); d.className='widget'+(selected===w.id?' sel':'');
     d.style.cssText=`left:${w.col*cw}px;top:${w.row*ch}px;width:${w.cols*cw}px;height:${w.rows*ch}px`;
+    const al=(w.style&&w.style.align)||'left';
+    d.style.justifyContent = al==='center'?'center':(al==='right'?'flex-end':'flex-start');
+    d.style.textAlign = al;
     d.title = TYPE_LABEL[w.type]||w.type;
     d.innerHTML = `<span><small>${esc(TYPE_LABEL[w.type]||w.type)}</small>${esc(widgetText(w))}</span>`;
     d.onclick=(e)=>{ e.stopPropagation(); select(w.id); };
@@ -257,6 +269,15 @@ function showInspector(){
   wContent.value=(w.options&&w.options.content)||'';
   rowFormat.style.display = w.type==='date' ? 'flex':'none';
   rowContent.style.display = w.type==='text' ? 'flex':'none';
+  const st=w.style||{};
+  sAlign.value=st.align||'left';
+  sWeight.value=st.weight||(w.type==='date'?'bold':'regular');
+  sSize.value=st.size||0;
+  sPad.value=(st.pad==null?12:st.pad);
+  sBorder.value=(st.border==null)?'inherit':(st.border?'on':'off');
+  const simple=(w.type==='date'||w.type==='text');
+  rowWeight.style.display=simple?'flex':'none';
+  rowSize.style.display=simple?'flex':'none';
 }
 function updateCurrent(){
   const w=current(); if(!w) return;
@@ -267,10 +288,20 @@ function updateCurrent(){
   if(w.type==='date') w.options={format:wFormat.value||undefined};
   else if(w.type==='text') w.options={content:wContent.value||'Text'};
   else w.options={};
+  const simple=(w.type==='date'||w.type==='text');
+  const st={};
+  if(sAlign.value!=='left') st.align=sAlign.value;
+  if(simple){
+    if(sWeight.value!==(w.type==='date'?'bold':'regular')) st.weight=sWeight.value;
+    const sz=+sSize.value||0; if(sz>0) st.size=sz;
+  }
+  const pad=+sPad.value; if(!isNaN(pad) && pad!==12) st.pad=pad;
+  if(sBorder.value==='on') st.border=true; else if(sBorder.value==='off') st.border=false;
+  w.style = Object.keys(st).length ? st : undefined;
   drawWidgets(); showInspector();
 }
 ['change','input'].forEach(ev=>{
-  [wType,wCol,wRow,wCols,wRows,wFormat,wContent].forEach(el=>el.addEventListener(ev, updateCurrent));
+  [wType,wCol,wRow,wCols,wRows,wFormat,wContent,sAlign,sWeight,sSize,sPad,sBorder].forEach(el=>el.addEventListener(ev, updateCurrent));
 });
 btnDelete.onclick=()=>{ layout.widgets=layout.widgets.filter(w=>w.id!==selected); selected=null;
   drawWidgets(); showInspector(); setStatus('Deleted'); };

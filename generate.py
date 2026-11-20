@@ -149,58 +149,75 @@ def get_weather(loc):
 
 
 # ---------------------------------------------------------------------------
-# Widget renderers -- each draws inside a padded rect (x, y, w, h)
+# Widget renderers -- each draws inside a padded rect (x, y, w, h).
+# `style` (per widget): align left/center/right, weight bold/regular,
+# size (fixed px, 0 = auto-fit), pad, border.
 # ---------------------------------------------------------------------------
-def draw_date(d, rect, opts, ctx):
-    x, y, w, h = rect
-    fmt = opts.get("format", "%a %d.%m.%Y")
-    txt = ctx["now"].strftime(fmt).upper()
-    f = fit_font(d, txt, w, h, "bold", start=h)
-    d.text((x, y), txt, font=f, fill=0)
+def draw_line(d, text, x, y, w, font, align="left"):
+    tw = text_wh(d, text, font)[0]
+    if align == "center":
+        tx = x + max(0, (w - tw) // 2)
+    elif align == "right":
+        tx = x + max(0, w - tw)
+    else:
+        tx = x
+    d.text((tx, y), text, font=font, fill=0)
 
 
-def draw_weather_now(d, rect, opts, ctx):
+def _simple(d, rect, txt, style, default_weight):
+    """Shared renderer for single-string widgets (date, text)."""
     x, y, w, h = rect
+    weight = style.get("weight", default_weight)
+    size = int(style.get("size") or 0)
+    f = load_font(weight, size) if size else fit_font(d, txt, w, h, weight, start=h)
+    draw_line(d, txt, x, y, w, f, style.get("align", "left"))
+
+
+def draw_date(d, rect, opts, ctx, style):
+    txt = ctx["now"].strftime(opts.get("format", "%a %d.%m.%Y")).upper()
+    _simple(d, rect, txt, style, "bold")
+
+
+def draw_text(d, rect, opts, ctx, style):
+    _simple(d, rect, opts.get("content", "Text"), style, "regular")
+
+
+def draw_weather_now(d, rect, opts, ctx, style):
+    x, y, w, h = rect
+    align = style.get("align", "left")
     wx = ctx["weather"]
-    label = ctx["loc"]["label"]
-    hdr = f"WEATHER · {label}"
+    hdr = f"WEATHER · {ctx['loc']['label']}"
     hf = fit_font(d, hdr, w, h * 0.2, "bold", start=h * 0.18)
     _, hh = text_wh(d, hdr, hf)
-    d.text((x, y), hdr, font=hf, fill=0)
+    draw_line(d, hdr, x, y, w, hf, align)
     top = y + hh + max(6, int(h * 0.04))
 
     if not wx:
         f = fit_font(d, "Weather unavailable", w, h * 0.3, "regular", start=h * 0.2)
-        d.text((x, top), "Weather unavailable", font=f, fill=0)
+        draw_line(d, "Weather unavailable", x, top, w, f, align)
         return
 
-    # Reserve a strip at the bottom for the description so the big temperature
-    # can never overlap it, whatever the font.
     body_h = (y + h) - top
-    temp_h = body_h * 0.66
-    desc_h = body_h * 0.26
-
     temp = f"{wx['temp']}°"
-    tf = fit_font(d, temp, w, temp_h, "bold", start=temp_h)
-    d.text((x, top), temp, font=tf, fill=0)
+    tf = fit_font(d, temp, w, body_h * 0.66, "bold", start=body_h * 0.66)
+    draw_line(d, temp, x, top, w, tf, align)
+    _, th = text_wh(d, temp, tf)
+    df = fit_font(d, wx["desc"], w, body_h * 0.26, "regular", start=body_h * 0.26)
+    draw_line(d, wx["desc"], x, top + th + 2, w, df, align)
 
-    desc = wx["desc"]
-    df = fit_font(d, desc, w, desc_h, "regular", start=desc_h)
-    d.text((x, top + temp_h + 2), desc, font=df, fill=0)
 
-
-def draw_weather_forecast(d, rect, opts, ctx):
+def draw_weather_forecast(d, rect, opts, ctx, style):
     x, y, w, h = rect
+    align = style.get("align", "left")
     wx = ctx["weather"]
-    hdr = "FORECAST"
-    hf = fit_font(d, hdr, w, h * 0.2, "bold", start=h * 0.18)
-    _, hh = text_wh(d, hdr, hf)
-    d.text((x, y), hdr, font=hf, fill=0)
+    hf = fit_font(d, "FORECAST", w, h * 0.2, "bold", start=h * 0.18)
+    _, hh = text_wh(d, "FORECAST", hf)
+    draw_line(d, "FORECAST", x, y, w, hf, align)
     top = y + hh + max(6, int(h * 0.04))
 
     if not wx:
         f = fit_font(d, "Unavailable", w, h * 0.3, "regular", start=h * 0.2)
-        d.text((x, top), "Unavailable", font=f, fill=0)
+        draw_line(d, "Unavailable", x, top, w, f, align)
         return
 
     rain = "--" if wx["rain"] is None else f"{wx['rain']}%"
@@ -214,15 +231,8 @@ def draw_weather_forecast(d, rect, opts, ctx):
             lf = f
     cy = top
     for ln in lines:
-        d.text((x, cy), ln, font=lf, fill=0)
+        draw_line(d, ln, x, cy, w, lf, align)
         cy += line_h
-
-
-def draw_text(d, rect, opts, ctx):
-    x, y, w, h = rect
-    txt = opts.get("content", "Text")
-    f = fit_font(d, txt, w, h, "regular", start=h)
-    d.text((x, y), txt, font=f, fill=0)
 
 
 WIDGETS = {
@@ -241,24 +251,27 @@ def render(layout, ctx):
     H = layout["canvas"]["height"]
     cols = max(1, layout["grid"]["cols"])
     rows = max(1, layout["grid"]["rows"])
-    borders = layout.get("show_borders", True)
+    borders_default = layout.get("show_borders", True)
 
     img = Image.new("L", (W, H), 255)
     d = ImageDraw.Draw(img)
     cw, ch = W / cols, H / rows
-    PAD = 12
 
     for wdg in layout.get("widgets", []):
+        style = wdg.get("style") or {}
         x = round(wdg["col"] * cw)
         y = round(wdg["row"] * ch)
         bw = round(wdg["cols"] * cw)
         bh = round(wdg["rows"] * ch)
-        if borders:
+        pad = max(0, int(style.get("pad", 12)))
+        b = style.get("border", None)
+        show_border = borders_default if b is None else bool(b)
+        if show_border:
             d.rectangle([x + 3, y + 3, x + bw - 3, y + bh - 3], outline=0, width=1)
-        rect = (x + PAD, y + PAD, bw - 2 * PAD, bh - 2 * PAD)
+        rect = (x + pad, y + pad, bw - 2 * pad, bh - 2 * pad)
         fn = WIDGETS.get(wdg.get("type"))
         if fn and rect[2] > 10 and rect[3] > 10:
-            fn(d, rect, wdg.get("options", {}), ctx)
+            fn(d, rect, wdg.get("options", {}), ctx, style)
 
     return img.convert("1", dither=Image.NONE)
 
