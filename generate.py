@@ -174,19 +174,19 @@ def draw_weather_now(d, rect, opts, ctx):
         d.text((x, top), "Weather unavailable", font=f, fill=0)
         return
 
+    # Reserve a strip at the bottom for the description so the big temperature
+    # can never overlap it, whatever the font.
+    body_h = (y + h) - top
+    temp_h = body_h * 0.66
+    desc_h = body_h * 0.26
+
     temp = f"{wx['temp']}°"
-    tf = fit_font(d, temp, w, (y + h - top), "bold", start=(y + h - top))
-    tw, th = text_wh(d, temp, tf)
+    tf = fit_font(d, temp, w, temp_h, "bold", start=temp_h)
     d.text((x, top), temp, font=tf, fill=0)
 
     desc = wx["desc"]
-    if w - tw - 14 > 70:                      # room to the right of the temp
-        df = fit_font(d, desc, w - tw - 16, th * 0.5, "regular", start=th * 0.32)
-        _, dh = text_wh(d, desc, df)
-        d.text((x + tw + 16, top + (th - dh) // 2), desc, font=df, fill=0)
-    else:                                     # stack under the temp
-        df = fit_font(d, desc, w, (y + h) - (top + th) - 4, "regular", start=h * 0.18)
-        d.text((x, top + th + 4), desc, font=df, fill=0)
+    df = fit_font(d, desc, w, desc_h, "regular", start=desc_h)
+    d.text((x, top + temp_h + 2), desc, font=df, fill=0)
 
 
 def draw_weather_forecast(d, rect, opts, ctx):
