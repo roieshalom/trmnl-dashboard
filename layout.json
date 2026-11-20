@@ -45,13 +45,14 @@
     },
     {
       "id": "wvsjci",
-      "type": "text",
+      "type": "image",
       "col": 0,
       "row": 1,
       "cols": 3,
       "rows": 2,
       "options": {
-        "content": "HELLO WORLD \ud83d\ude03"
+        "source": "picsum",
+        "contrast": true
       }
     },
     {
