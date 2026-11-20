@@ -141,7 +141,7 @@ def render(now, weather, events):
 
     f_day   = load_font("bold", 46)
     f_date  = load_font("regular", 26)
-    f_clock = load_font("bold", 150)
+    f_clock = load_font("bold", 120)
     f_h2    = load_font("bold", 30)
     f_temp  = load_font("bold", 96)
     f_body  = load_font("regular", 30)
@@ -149,15 +149,23 @@ def render(now, weather, events):
 
     M = 36  # margin
 
-    # ---- Header: day + date (left), clock (right) ----
-    # e.g. "FRI 20.11.2026"
-    d.text((M, 24), now.strftime("%a %d.%m.%Y").upper(), font=f_day, fill=BLACK)
-    d.text((M, 86), "Updated " + now.strftime("%H:%M %Z"),
-           font=f_small, fill=BLACK)
-
+    # ---- Header: clock (right) first, then day+date sized to fit beside it ----
     clock = now.strftime("%H:%M")
     cw = text_width(d, clock, f_clock)
-    d.text((WIDTH - M - cw, 8), clock, font=f_clock, fill=BLACK)
+    clock_x = WIDTH - M - cw
+    d.text((clock_x, 20), clock, font=f_clock, fill=BLACK)
+
+    # Auto-shrink the date so it never collides with the clock, whatever the
+    # font (local Arial vs. the wider DejaVu used in CI render on the device).
+    date_str = now.strftime("%a %d.%m.%Y").upper()   # e.g. "FRI 20.11.2026"
+    dsize = 46
+    f_date_big = load_font("bold", dsize)
+    while text_width(d, date_str, f_date_big) > clock_x - M - 24 and dsize > 28:
+        dsize -= 2
+        f_date_big = load_font("bold", dsize)
+    d.text((M, 24), date_str, font=f_date_big, fill=BLACK)
+    d.text((M, 86), "Updated " + now.strftime("%H:%M %Z"),
+           font=f_small, fill=BLACK)
 
     d.line((M, 168, WIDTH - M, 168), fill=BLACK, width=3)
 
