@@ -5,7 +5,7 @@
   },
   "grid": {
     "cols": 6,
-    "rows": 4
+    "rows": 3
   },
   "location": {
     "label": "Berlin",
@@ -21,26 +21,26 @@
       "type": "date",
       "col": 0,
       "row": 0,
-      "cols": 6,
+      "cols": 4,
       "rows": 1,
-      "options": {}
-    },
-    {
-      "id": "w2",
-      "type": "weather_now",
-      "col": 0,
-      "row": 1,
-      "cols": 3,
-      "rows": 3,
       "options": {}
     },
     {
       "id": "w3",
       "type": "weather_forecast",
-      "col": 3,
-      "row": 1,
-      "cols": 3,
-      "rows": 3,
+      "col": 4,
+      "row": 0,
+      "cols": 1,
+      "rows": 1,
+      "options": {}
+    },
+    {
+      "id": "wybwrt",
+      "type": "weather_now",
+      "col": 5,
+      "row": 0,
+      "cols": 1,
+      "rows": 1,
       "options": {}
     }
   ]
