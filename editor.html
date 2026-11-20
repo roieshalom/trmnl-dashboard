@@ -108,6 +108,9 @@
           <div class="pbody">
             <div class="row"><label>Align</label>
               <select id="sAlign"><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></div>
+            <div class="row"><label>V-align</label>
+              <select id="sVAlign"><option value="top">Top</option><option value="middle">Middle</option><option value="bottom">Bottom</option></select></div>
+            <div class="row"><label>Line height</label><input id="sLH" type="number" min="0.8" max="2.5" step="0.05" placeholder="1.15"></div>
             <div class="row" id="rowWeight"><label>Weight</label>
               <select id="sWeight"><option value="bold">Bold</option><option value="regular">Regular</option></select></div>
             <div class="row" id="rowSize"><label>Text size</label><input id="sSize" type="number" min="0" placeholder="0 = auto"></div>
@@ -299,6 +302,8 @@ function showInspector(){
   rowImgUrl.style.display = (w.type==='image' && iSource.value==='url') ? 'flex':'none';
   const st=w.style||{};
   sAlign.value=st.align||'left';
+  sVAlign.value=st.valign||'top';
+  sLH.value=st.line_height||'';
   sWeight.value=st.weight||(w.type==='date'?'bold':'regular');
   sSize.value=st.size||0;
   sPad.value=(st.pad==null?12:st.pad);
@@ -320,6 +325,8 @@ function updateCurrent(){
   const simple=(w.type==='date'||w.type==='text');
   const st={};
   if(sAlign.value!=='left') st.align=sAlign.value;
+  if(sVAlign.value!=='top') st.valign=sVAlign.value;
+  const lh=+sLH.value; if(lh>0) st.line_height=lh;
   if(simple){
     if(sWeight.value!==(w.type==='date'?'bold':'regular')) st.weight=sWeight.value;
     const sz=+sSize.value||0; if(sz>0) st.size=sz;
@@ -330,7 +337,7 @@ function updateCurrent(){
   drawWidgets(); showInspector();
 }
 ['change','input'].forEach(ev=>{
-  [wType,wCol,wRow,wCols,wRows,wFormat,wContent,iSource,iUrl,iContrast,sAlign,sWeight,sSize,sPad,sBorder].forEach(el=>el.addEventListener(ev, updateCurrent));
+  [wType,wCol,wRow,wCols,wRows,wFormat,wContent,iSource,iUrl,iContrast,sAlign,sVAlign,sLH,sWeight,sSize,sPad,sBorder].forEach(el=>el.addEventListener(ev, updateCurrent));
 });
 btnDelete.onclick=()=>{ layout.widgets=layout.widgets.filter(w=>w.id!==selected); selected=null;
   drawWidgets(); showInspector(); setStatus('Deleted'); };

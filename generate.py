@@ -121,18 +121,32 @@ def wrap_text(draw, text, font, max_w):
     return lines
 
 
-def fit_wrapped(draw, text, max_w, max_h, style="regular", start=40, mn=11):
+def fit_wrapped(draw, text, max_w, max_h, style="regular", start=40, mn=11, lh_mult=1.15):
     """Largest font whose word-wrapped text fits the box; returns (font, lines, line_h)."""
     size = int(start)
     while size >= mn:
         f = load_font(style, size)
-        line_h = text_wh(draw, "Ag", f)[1] * 1.28
+        line_h = text_wh(draw, "Ag", f)[1] * lh_mult
         lines = wrap_text(draw, text, f, max_w)
         if len(lines) * line_h <= max_h:
             return f, lines, line_h
         size -= 2
     f = load_font(style, mn)
-    return f, wrap_text(draw, text, f, max_w), text_wh(draw, "Ag", f)[1] * 1.28
+    return f, wrap_text(draw, text, f, max_w), text_wh(draw, "Ag", f)[1] * lh_mult
+
+
+def draw_block(d, lines, x, y, w, h, font, line_h, align="left", valign="top"):
+    """Stack lines in (x,y,w,h) with a given line height and vertical alignment."""
+    total = len(lines) * line_h
+    if valign == "middle":
+        cy = y + max(0, (h - total) / 2)
+    elif valign == "bottom":
+        cy = y + max(0, h - total)
+    else:
+        cy = y
+    for ln in lines:
+        draw_line(d, ln, x, cy, w, font, align)
+        cy += line_h
 
 
 # ---------------------------------------------------------------------------
@@ -198,7 +212,10 @@ def _simple(d, rect, txt, style, default_weight):
     weight = style.get("weight", default_weight)
     size = int(style.get("size") or 0)
     f = load_font(weight, size) if size else fit_font(d, txt, w, h, weight, start=h)
-    draw_line(d, txt, x, y, w, f, style.get("align", "left"))
+    th = text_wh(d, txt, f)[1]
+    valign = style.get("valign", "top")
+    ty = y + (h - th) // 2 if valign == "middle" else (y + h - th if valign == "bottom" else y)
+    draw_line(d, txt, x, ty, w, f, style.get("align", "left"))
 
 
 def draw_date(d, rect, opts, ctx, style):
@@ -253,18 +270,19 @@ def draw_daily_pun(d, rect, opts, ctx, style):
     align = style.get("align", "left")
     weight = style.get("weight", "regular")
 
+    valign = style.get("valign", "top")
+    lh_mult = float(style.get("line_height", 1.15))
+
     top = y
     if opts.get("show_title", True) and h > 54:
         hdr = opts.get("title", "WITZ DES TAGES")
         hf = fit_font(d, hdr, w, h * 0.16, "bold", start=max(12, int(h * 0.15)))
         draw_line(d, hdr, x, y, w, hf, align)
-        top = y + text_wh(d, hdr, hf)[1] + 8
+        top = y + text_wh(d, hdr, hf)[1] + 12
 
-    f, lines, lh = fit_wrapped(d, pun, w, (y + h) - top, weight, start=(y + h - top))
-    cy = top
-    for ln in lines:
-        draw_line(d, ln, x, cy, w, f, align)
-        cy += lh
+    avail = (y + h) - top
+    f, lines, lh = fit_wrapped(d, pun, w, avail, weight, start=avail, lh_mult=lh_mult)
+    draw_block(d, lines, x, top, w, avail, f, lh, align, valign)
 
 
 def draw_image(d, rect, opts, ctx, style):
@@ -311,11 +329,10 @@ def draw_weather_now(d, rect, opts, ctx, style):
 
     body_h = (y + h) - top
     temp = f"{wx['temp']}°"
-    tf = fit_font(d, temp, w, body_h * 0.66, "bold", start=body_h * 0.66)
+    tf = fit_font(d, temp, w, body_h * 0.58, "bold", start=body_h * 0.58)
     draw_line(d, temp, x, top, w, tf, align)
-    _, th = text_wh(d, temp, tf)
-    df = fit_font(d, wx["desc"], w, body_h * 0.26, "regular", start=body_h * 0.26)
-    draw_line(d, wx["desc"], x, top + th + 2, w, df, align)
+    df = fit_font(d, wx["desc"], w, body_h * 0.28, "regular", start=body_h * 0.28)
+    draw_line(d, wx["desc"], x, top + int(body_h * 0.66), w, df, align)
 
 
 def draw_weather_forecast(d, rect, opts, ctx, style):
