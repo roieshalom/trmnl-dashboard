@@ -107,6 +107,34 @@ def fit_font(draw, text, max_w, max_h, style="regular", start=48, mn=11):
     return load_font(style, mn)
 
 
+def wrap_text(draw, text, font, max_w):
+    lines, cur = [], ""
+    for word in text.split():
+        test = (cur + " " + word).strip()
+        if text_wh(draw, test, font)[0] <= max_w or not cur:
+            cur = test
+        else:
+            lines.append(cur)
+            cur = word
+    if cur:
+        lines.append(cur)
+    return lines
+
+
+def fit_wrapped(draw, text, max_w, max_h, style="regular", start=40, mn=11):
+    """Largest font whose word-wrapped text fits the box; returns (font, lines, line_h)."""
+    size = int(start)
+    while size >= mn:
+        f = load_font(style, size)
+        line_h = text_wh(draw, "Ag", f)[1] * 1.28
+        lines = wrap_text(draw, text, f, max_w)
+        if len(lines) * line_h <= max_h:
+            return f, lines, line_h
+        size -= 2
+    f = load_font(style, mn)
+    return f, wrap_text(draw, text, f, max_w), text_wh(draw, "Ag", f)[1] * 1.28
+
+
 # ---------------------------------------------------------------------------
 # Weather (Open-Meteo, free, no key) -- fetched once, shared by all widgets
 # ---------------------------------------------------------------------------
@@ -182,6 +210,63 @@ def draw_text(d, rect, opts, ctx, style):
     _simple(d, rect, opts.get("content", "Text"), style, "regular")
 
 
+# Curated, kid-friendly German puns (Flachwitze/Kinderwitze). One per day,
+# chosen by day-of-year, so it rotates on its own and works offline.
+GERMAN_KID_PUNS = [
+    "Was ist grün und klopft an der Tür? Ein Klopfsalat!",
+    "Was ist gelb und kann nicht schwimmen? Ein Bagger!",
+    "Was ist ein Keks unter einem Baum? Ein schattiges Plätzchen!",
+    "Zwei Tomaten gehen über die Straße. Eine fällt hin. Sagt die andere: „Komm, Ketchup!“",
+    "Warum nehmen Bienen Honig mit in die Schule? Weil sie Summen rechnen müssen!",
+    "Was sagt ein Mathebuch zum anderen? „Ich habe so viele Probleme!“",
+    "Was ist weiß und stört beim Frühstück? Eine Lawine!",
+    "Was liegt am Strand und spricht undeutlich? Eine Nuschel!",
+    "Warum hat der Marienkäfer immer gute Laune? Weil er die Punkte schon hat!",
+    "Was macht ein Clown im Büro? Faxen!",
+    "Was ist grün und läuft durch den Garten? Ein Rennsalat!",
+    "Was ist weiß und hüpft durch den Wald? Ein Jumpignon!",
+    "Warum können Geister so schlecht lügen? Weil man durch sie hindurchschaut!",
+    "Was ist rot und schlecht für die Zähne? Ein Ziegelstein!",
+    "Was ist blau und steht am Straßenrand? Eine Frostbeule!",
+    "Was macht ein Pirat am Computer? Er drückt die Enter-Taste!",
+    "Was ist klein, braun und läuft durch den Wald? Ein Waldmeister!",
+    "Was sitzt auf dem Baum und ruft „Aha“? Ein Uhu mit Sprachfehler!",
+    "Was ist grün und hüpft von Blatt zu Blatt? Ein Grashüpfer!",
+    "Was sagt die Null zur Acht? „Schöner Gürtel!“",
+    "Warum geht die Sonne jeden Abend unter? Weil sie müde ist!",
+    "Welchen Tag mögen Flöhe am liebsten? Den Hundstag!",
+    "Was ist gelb und schießt durch den Wald? Eine Banone!",
+    "Was ist braun und sitzt im Wald? Ein Igel beim Picknick!",
+    "Was ist rund, gelb und lacht den ganzen Tag? Ein Smiley!",
+    "Was ist orange und klingt wie ein Papagei? Eine Karotte!",
+    "Was ruft ein Keks, wenn er hinfällt? „Oh, Krümel!“",
+    "Warum lachen Giraffen immer so spät? Weil der Witz erst den langen Hals hochklettern muss!",
+    "Was ist grün und fliegt durchs Klassenzimmer? Eine Düsen-Erbse!",
+    "Welcher Fisch kann am besten rechnen? Ein Vier-Flosser!",
+]
+
+
+def draw_daily_pun(d, rect, opts, ctx, style):
+    x, y, w, h = rect
+    doy = ctx["now"].timetuple().tm_yday
+    pun = GERMAN_KID_PUNS[doy % len(GERMAN_KID_PUNS)]
+    align = style.get("align", "left")
+    weight = style.get("weight", "regular")
+
+    top = y
+    if opts.get("show_title", True) and h > 54:
+        hdr = opts.get("title", "WITZ DES TAGES")
+        hf = fit_font(d, hdr, w, h * 0.16, "bold", start=max(12, int(h * 0.15)))
+        draw_line(d, hdr, x, y, w, hf, align)
+        top = y + text_wh(d, hdr, hf)[1] + 8
+
+    f, lines, lh = fit_wrapped(d, pun, w, (y + h) - top, weight, start=(y + h - top))
+    cy = top
+    for ln in lines:
+        draw_line(d, ln, x, cy, w, f, align)
+        cy += lh
+
+
 def draw_weather_now(d, rect, opts, ctx, style):
     x, y, w, h = rect
     align = style.get("align", "left")
@@ -240,6 +325,7 @@ WIDGETS = {
     "weather_now": draw_weather_now,
     "weather_forecast": draw_weather_forecast,
     "text": draw_text,
+    "daily_pun": draw_daily_pun,
 }
 
 

@@ -92,6 +92,7 @@
           <option value="weather_now">Weather (now)</option>
           <option value="weather_forecast">Forecast (hi/lo/rain)</option>
           <option value="text">Text</option>
+          <option value="daily_pun">Daily pun (DE)</option>
         </select>
       </div>
       <div class="row" id="rowFormat"><label>Date format</label><input id="wFormat" placeholder="%a %d.%m.%Y"></div>
@@ -155,7 +156,7 @@ function drawGrid(){
     l.style.cssText=`left:0;top:${r*ch}px;width:${STAGE_W}px;height:1px`; stage.appendChild(l); }
 }
 
-const TYPE_LABEL = {date:'Date', weather_now:'Weather', weather_forecast:'Forecast', text:'Text'};
+const TYPE_LABEL = {date:'Date', weather_now:'Weather', weather_forecast:'Forecast', text:'Text', daily_pun:'Pun'};
 
 // Live data so the wireframe shows real values (not just labels).
 let wx = null;
@@ -194,6 +195,7 @@ function widgetText(w){
   if(w.type==='text') return (w.options&&w.options.content)||'Text';
   if(w.type==='weather_now') return wx ? `${wx.temp}°  ${wx.desc}` : 'Weather…';
   if(w.type==='weather_forecast') return wx ? `H ${wx.high}°  L ${wx.low}°  R ${wx.rain==null?'--':wx.rain+'%'}` : 'Forecast…';
+  if(w.type==='daily_pun') return 'Witz des Tages (flip to preview)';
   return w.type;
 }
 function drawWidgets(){
