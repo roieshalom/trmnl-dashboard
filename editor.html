@@ -311,10 +311,8 @@ function showEditor(){ flipped=false; flipInner.classList.remove('flipped'); btn
 btnFlip.onclick=()=> flipped ? showEditor() : showPreview();
 btnPublish.onclick=async()=>{ if(!confirm('Publish this layout to your live device?')) return;
   try{ setStatus('Publishing…'); const j=await post('/publish');
-    setStatus(j.unchanged?'Nothing changed to publish':'Published ✓ — deploying');
-    await showPreview();   // force-refresh the on-screen preview to the published layout
-    if(!j.unchanged) setStatus('Published ✓ — tap the device button to see it now');
-  }catch(e){ setStatus('Publish failed: '+e.message, true); } };
+    setStatus(j.unchanged?'Nothing changed to publish':'Published ✓ — deploying'); }
+  catch(e){ setStatus('Publish failed: '+e.message, true); } };
 
 load();
 </script>
