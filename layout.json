@@ -1,0 +1,47 @@
+{
+  "canvas": {
+    "width": 800,
+    "height": 480
+  },
+  "grid": {
+    "cols": 6,
+    "rows": 4
+  },
+  "location": {
+    "label": "Berlin",
+    "latitude": 52.52,
+    "longitude": 13.405,
+    "timezone": "Europe/Berlin"
+  },
+  "refresh_rate": 1800,
+  "show_borders": true,
+  "widgets": [
+    {
+      "id": "w1",
+      "type": "date",
+      "col": 0,
+      "row": 0,
+      "cols": 6,
+      "rows": 1,
+      "options": {}
+    },
+    {
+      "id": "w2",
+      "type": "weather_now",
+      "col": 0,
+      "row": 1,
+      "cols": 3,
+      "rows": 3,
+      "options": {}
+    },
+    {
+      "id": "w3",
+      "type": "weather_forecast",
+      "col": 3,
+      "row": 1,
+      "cols": 3,
+      "rows": 3,
+      "options": {}
+    }
+  ]
+}

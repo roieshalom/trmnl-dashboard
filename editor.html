@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TRMNL Dashboard Editor</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --ink:#111; --line:#cfcfcf; --accent:#2563eb; --bg:#f6f7f9; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, sans-serif; color:var(--ink); background:var(--bg); }
+  header { display:flex; align-items:center; gap:12px; padding:12px 18px; background:#fff; border-bottom:1px solid var(--line); }
+  header h1 { font-size:16px; margin:0; font-weight:700; }
+  header .spacer { flex:1; }
+  button { font:inherit; padding:8px 14px; border-radius:8px; border:1px solid var(--line); background:#fff; cursor:pointer; }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  button:disabled { opacity:.5; cursor:default; }
+  #status { font-size:13px; color:#555; min-width:160px; }
+  main { display:grid; grid-template-columns: 1fr 300px; gap:18px; padding:18px; align-items:start; }
+  .panel { background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px; }
+  .panel h2 { font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:#777; margin:0 0 10px; }
+  #stage { position:relative; width:720px; height:432px; background:#fff; border:2px solid #222; margin:0 auto; user-select:none; touch-action:none; }
+  .gridline { position:absolute; background:var(--line); }
+  .widget { position:absolute; border:1px solid var(--accent); background:rgba(37,99,235,.08);
+            display:flex; align-items:center; justify-content:center; text-align:center;
+            font-size:12px; color:#1d4ed8; overflow:hidden; cursor:pointer; }
+  .widget.sel { background:rgba(37,99,235,.22); outline:2px solid var(--accent); }
+  .widget small { display:block; color:#555; }
+  #marquee { position:absolute; border:2px dashed var(--accent); background:rgba(37,99,235,.12); display:none; pointer-events:none; }
+  .row { display:flex; gap:8px; align-items:center; margin-bottom:8px; }
+  .row label { font-size:13px; width:92px; color:#444; }
+  .row input, .row select { flex:1; font:inherit; padding:6px 8px; border:1px solid var(--line); border-radius:6px; min-width:0; }
+  .grid4 { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .grid4 .cell label { display:block; font-size:11px; color:#666; }
+  .grid4 .cell input { width:100%; }
+  .hint { font-size:12px; color:#888; margin:8px 0 0; }
+  #preview { width:100%; border:1px solid var(--line); border-radius:8px; image-rendering:pixelated; background:#fff; display:block; }
+  .muted { color:#999; font-size:12px; }
+  .danger { color:#b91c1c; border-color:#f3b4b4; }
+</style>
+</head>
+<body>
+<header>
+  <h1>TRMNL Dashboard Editor</h1>
+  <span class="muted">drag on the grid to add a widget</span>
+  <span class="spacer"></span>
+  <span id="status">Loading…</span>
+  <button id="btnPreview">Preview</button>
+  <button id="btnSave">Save</button>
+  <button id="btnPublish" class="primary">Publish</button>
+</header>
+
+<main>
+  <div>
+    <div class="panel">
+      <h2>Layout (800 × 480)</h2>
+      <div id="stage"><div id="marquee"></div></div>
+      <p class="hint">Drag across empty cells to create a widget. Click a widget to edit it.</p>
+    </div>
+    <div class="panel" style="margin-top:18px;">
+      <h2>Live preview (actual render)</h2>
+      <img id="preview" alt="Press Preview to render" />
+      <p class="hint muted">Preview runs the real renderer with live weather. Publish deploys it to your device.</p>
+    </div>
+  </div>
+
+  <aside>
+    <div class="panel">
+      <h2>Grid &amp; settings</h2>
+      <div class="row"><label>Columns</label><input id="cols" type="number" min="1" max="12"></div>
+      <div class="row"><label>Rows</label><input id="rows" type="number" min="1" max="10"></div>
+      <div class="row"><label>City label</label><input id="locLabel"></div>
+      <div class="grid4">
+        <div class="cell"><label>Latitude</label><input id="lat" type="number" step="0.001"></div>
+        <div class="cell"><label>Longitude</label><input id="lon" type="number" step="0.001"></div>
+      </div>
+      <div class="row" style="margin-top:8px;"><label>Timezone</label><input id="tz"></div>
+      <div class="row"><label>Refresh (s)</label><input id="refresh" type="number" min="300" step="60"></div>
+      <div class="row"><label>Borders</label><input id="borders" type="checkbox" style="flex:0;"></div>
+    </div>
+
+    <div class="panel" id="inspector" style="margin-top:18px; display:none;">
+      <h2>Selected widget</h2>
+      <div class="row"><label>Type</label>
+        <select id="wType">
+          <option value="date">Date</option>
+          <option value="weather_now">Weather (now)</option>
+          <option value="weather_forecast">Forecast (hi/lo/rain)</option>
+          <option value="text">Text</option>
+        </select>
+      </div>
+      <div class="row" id="rowFormat"><label>Date format</label><input id="wFormat" placeholder="%a %d.%m.%Y"></div>
+      <div class="row" id="rowContent"><label>Text</label><input id="wContent"></div>
+      <div class="grid4">
+        <div class="cell"><label>Column</label><input id="wCol" type="number" min="0"></div>
+        <div class="cell"><label>Row</label><input id="wRow" type="number" min="0"></div>
+        <div class="cell"><label>Width (cols)</label><input id="wCols" type="number" min="1"></div>
+        <div class="cell"><label>Height (rows)</label><input id="wRows" type="number" min="1"></div>
+      </div>
+      <button id="btnDelete" class="danger" style="margin-top:10px; width:100%;">Delete widget</button>
+    </div>
+  </aside>
+</main>
+
+<script>
+const STAGE_W = 720, STAGE_H = 432;
+const stage = document.getElementById('stage');
+const marquee = document.getElementById('marquee');
+let layout = null, selected = null;
+
+function setStatus(t, err){ const s=document.getElementById('status'); s.textContent=t; s.style.color = err ? '#b91c1c' : '#555'; }
+function cellSize(){ return { cw: STAGE_W / layout.grid.cols, ch: STAGE_H / layout.grid.rows }; }
+function uid(){ return 'w' + Math.random().toString(36).slice(2,7); }
+
+async function load(){
+  try {
+    const r = await fetch('/layout.json'); layout = await r.json();
+    if(!layout.grid) throw 0;
+  } catch(e){
+    layout = { canvas:{width:800,height:480}, grid:{cols:6,rows:4},
+      location:{label:'Berlin',latitude:52.52,longitude:13.405,timezone:'Europe/Berlin'},
+      refresh_rate:1800, show_borders:true, widgets:[] };
+  }
+  fillSettings(); drawGrid(); drawWidgets(); setStatus('Ready');
+}
+
+function fillSettings(){
+  cols.value=layout.grid.cols; rows.value=layout.grid.rows;
+  locLabel.value=layout.location.label; lat.value=layout.location.latitude;
+  lon.value=layout.location.longitude; tz.value=layout.location.timezone;
+  refresh.value=layout.refresh_rate||1800; borders.checked=layout.show_borders!==false;
+}
+
+function drawGrid(){
+  [...stage.querySelectorAll('.gridline')].forEach(e=>e.remove());
+  const {cw,ch}=cellSize();
+  for(let c=1;c<layout.grid.cols;c++){ const l=document.createElement('div'); l.className='gridline';
+    l.style.cssText=`left:${c*cw}px;top:0;width:1px;height:${STAGE_H}px`; stage.appendChild(l); }
+  for(let r=1;r<layout.grid.rows;r++){ const l=document.createElement('div'); l.className='gridline';
+    l.style.cssText=`left:0;top:${r*ch}px;width:${STAGE_W}px;height:1px`; stage.appendChild(l); }
+}
+
+const TYPE_LABEL = {date:'Date', weather_now:'Weather', weather_forecast:'Forecast', text:'Text'};
+function drawWidgets(){
+  [...stage.querySelectorAll('.widget')].forEach(e=>e.remove());
+  const {cw,ch}=cellSize();
+  for(const w of layout.widgets){
+    const d=document.createElement('div'); d.className='widget'+(selected===w.id?' sel':'');
+    d.style.cssText=`left:${w.col*cw}px;top:${w.row*ch}px;width:${w.cols*cw}px;height:${w.rows*ch}px`;
+    const extra = w.type==='text' ? (w.options&&w.options.content||'') : '';
+    d.innerHTML = `<span>${TYPE_LABEL[w.type]||w.type}${extra?`<small>${extra}</small>`:''}</span>`;
+    d.onclick=(e)=>{ e.stopPropagation(); select(w.id); };
+    stage.appendChild(d);
+  }
+}
+
+function occupied(exceptId){
+  const grid=Array.from({length:layout.grid.rows},()=>Array(layout.grid.cols).fill(false));
+  for(const w of layout.widgets){ if(w.id===exceptId) continue;
+    for(let r=w.row;r<w.row+w.rows;r++) for(let c=w.col;c<w.col+w.cols;c++)
+      if(grid[r]&&grid[r][c]!==undefined) grid[r][c]=true; }
+  return grid;
+}
+function areaFree(col,row,cols,rows,exceptId){
+  if(col<0||row<0||col+cols>layout.grid.cols||row+rows>layout.grid.rows) return false;
+  const g=occupied(exceptId);
+  for(let r=row;r<row+rows;r++) for(let c=col;c<col+cols;c++) if(g[r][c]) return false;
+  return true;
+}
+
+// ---- drag to create ----
+let dragStart=null;
+stage.addEventListener('pointerdown', e=>{
+  if(e.target.closest('.widget')) return;
+  const {cw,ch}=cellSize(); const rect=stage.getBoundingClientRect();
+  const c=Math.floor((e.clientX-rect.left)/cw), r=Math.floor((e.clientY-rect.top)/ch);
+  dragStart={c,r}; stage.setPointerCapture(e.pointerId);
+});
+stage.addEventListener('pointermove', e=>{
+  if(!dragStart) return;
+  const {cw,ch}=cellSize(); const rect=stage.getBoundingClientRect();
+  let c=Math.floor((e.clientX-rect.left)/cw), r=Math.floor((e.clientY-rect.top)/ch);
+  c=Math.max(0,Math.min(layout.grid.cols-1,c)); r=Math.max(0,Math.min(layout.grid.rows-1,r));
+  const c0=Math.min(c,dragStart.c), r0=Math.min(r,dragStart.r);
+  const cs=Math.abs(c-dragStart.c)+1, rs=Math.abs(r-dragStart.r)+1;
+  marquee.style.display='block';
+  marquee.style.cssText+=`;left:${c0*cw}px;top:${r0*ch}px;width:${cs*cw}px;height:${rs*ch}px;display:block`;
+});
+stage.addEventListener('pointerup', e=>{
+  if(!dragStart) return;
+  const {cw,ch}=cellSize(); const rect=stage.getBoundingClientRect();
+  let c=Math.floor((e.clientX-rect.left)/cw), r=Math.floor((e.clientY-rect.top)/ch);
+  c=Math.max(0,Math.min(layout.grid.cols-1,c)); r=Math.max(0,Math.min(layout.grid.rows-1,r));
+  const col=Math.min(c,dragStart.c), row=Math.min(r,dragStart.r);
+  const cols=Math.abs(c-dragStart.c)+1, rows=Math.abs(r-dragStart.r)+1;
+  dragStart=null; marquee.style.display='none';
+  if(!areaFree(col,row,cols,rows,null)){ setStatus('That area overlaps another widget', true); return; }
+  const w={id:uid(), type:'weather_now', col, row, cols, rows, options:{}};
+  layout.widgets.push(w); drawWidgets(); select(w.id); setStatus('Widget added');
+});
+
+// ---- selection / inspector ----
+function select(id){ selected=id; drawWidgets(); showInspector(); }
+function current(){ return layout.widgets.find(w=>w.id===selected); }
+function showInspector(){
+  const w=current(); const insp=document.getElementById('inspector');
+  if(!w){ insp.style.display='none'; return; }
+  insp.style.display='block';
+  wType.value=w.type; wCol.value=w.col; wRow.value=w.row; wCols.value=w.cols; wRows.value=w.rows;
+  wFormat.value=(w.options&&w.options.format)||'';
+  wContent.value=(w.options&&w.options.content)||'';
+  rowFormat.style.display = w.type==='date' ? 'flex':'none';
+  rowContent.style.display = w.type==='text' ? 'flex':'none';
+}
+function updateCurrent(){
+  const w=current(); if(!w) return;
+  const col=+wCol.value, row=+wRow.value, cols=+wCols.value, rows=+wRows.value;
+  if(areaFree(col,row,cols,rows,w.id)){ w.col=col; w.row=row; w.cols=cols; w.rows=rows; setStatus('Updated'); }
+  else setStatus('Position overlaps / out of bounds', true);
+  w.type=wType.value; w.options=w.options||{};
+  if(w.type==='date') w.options={format:wFormat.value||undefined};
+  else if(w.type==='text') w.options={content:wContent.value||'Text'};
+  else w.options={};
+  drawWidgets(); showInspector();
+}
+['change','input'].forEach(ev=>{
+  [wType,wCol,wRow,wCols,wRows,wFormat,wContent].forEach(el=>el.addEventListener(ev, updateCurrent));
+});
+btnDelete.onclick=()=>{ layout.widgets=layout.widgets.filter(w=>w.id!==selected); selected=null;
+  drawWidgets(); showInspector(); setStatus('Deleted'); };
+stage.addEventListener('click', e=>{ if(!e.target.closest('.widget')){ selected=null; drawWidgets(); showInspector(); }});
+
+// ---- settings ----
+function applySettings(){
+  layout.grid.cols=Math.max(1,+cols.value||6); layout.grid.rows=Math.max(1,+rows.value||4);
+  layout.location={label:locLabel.value, latitude:+lat.value, longitude:+lon.value, timezone:tz.value};
+  layout.refresh_rate=+refresh.value||1800; layout.show_borders=borders.checked;
+  // clamp widgets that now fall outside the grid
+  layout.widgets=layout.widgets.filter(w=>w.col<layout.grid.cols && w.row<layout.grid.rows);
+  layout.widgets.forEach(w=>{ w.cols=Math.min(w.cols,layout.grid.cols-w.col); w.rows=Math.min(w.rows,layout.grid.rows-w.row); });
+  drawGrid(); drawWidgets();
+}
+[cols,rows,locLabel,lat,lon,tz,refresh,borders].forEach(el=>el.addEventListener('change', applySettings));
+
+// ---- server actions ----
+async function post(path){
+  const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(layout)});
+  const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error||('HTTP '+r.status)); return j;
+}
+btnSave.onclick=async()=>{ try{ setStatus('Saving…'); await post('/save'); setStatus('Saved layout.json'); }
+  catch(e){ setStatus('Save failed: '+e.message, true); } };
+btnPreview.onclick=async()=>{ try{ setStatus('Rendering…'); await post('/preview');
+  document.getElementById('preview').src='/preview.png?t='+Date.now(); setStatus('Preview updated'); }
+  catch(e){ setStatus('Preview failed: '+e.message, true); } };
+btnPublish.onclick=async()=>{ if(!confirm('Publish this layout to your live device?')) return;
+  try{ setStatus('Publishing…'); const j=await post('/publish');
+    setStatus(j.unchanged?'Nothing changed to publish':'Published ✓ — deploying'); }
+  catch(e){ setStatus('Publish failed: '+e.message, true); } };
+
+load();
+</script>
+</body>
+</html>

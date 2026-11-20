@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """
-Generate an 800x480 monochrome (1-bit) PNG dashboard for a TRMNL 7.5" OG display,
-then write a static `api/display` JSON file that points the device to the new image.
+Layout-driven renderer for the TRMNL 7.5" OG dashboard (800x480, 1-bit).
 
-Everything the device needs is served as plain static files from GitHub Pages:
-    https://USERNAME.github.io/REPO/api/display   <-- JSON the TRMNL polls
-    https://USERNAME.github.io/REPO/images/...     <-- the PNG it then downloads
+Reads layout.json (produced by the local editor), draws each widget into its
+grid rectangle, and writes:
+    public/images/trmnl-<hash>.png   the dashboard image
+    public/api/display               JSON the device polls (refresh_rate 1800)
+    public/api/setup                 first-boot registration JSON
 
-No running server is required. A GitHub Action (or a Claude scheduled task) runs
-this script every 30 minutes and commits the result back to the repo.
+The GitHub Action runs this and deploys public/ to Cloudflare with wrangler.
 """
 
 import glob
@@ -23,32 +23,46 @@ import requests
 from PIL import Image, ImageDraw, ImageFont
 
 # ---------------------------------------------------------------------------
-# CONFIG  --  the only lines you might need to edit
+# Paths / config
 # ---------------------------------------------------------------------------
-# The public address Cloudflare serves this project at (no trailing slash).
+HERE        = os.path.dirname(os.path.abspath(__file__))
+PUBLIC_DIR  = os.path.join(HERE, "public")
+IMAGES_DIR  = os.path.join(PUBLIC_DIR, "images")
+API_DIR     = os.path.join(PUBLIC_DIR, "api")
+LAYOUT_PATH = os.environ.get("LAYOUT_PATH", os.path.join(HERE, "layout.json"))
+
 BASE_URL = os.environ.get(
     "BASE_URL", "https://trmnl-dashboard.roiesh.workers.dev"
 ).rstrip("/")
 
-MAX_PNG_BYTES = 90_000   # keep the image comfortably under 90 KB
+MAX_PNG_BYTES = 90_000
 
-# Berlin. (Open-Meteo needs the coordinates; the clock uses the timezone.)
-LATITUDE   = 52.52
-LONGITUDE  = 13.405
-TIMEZONE   = "Europe/Berlin"
-LOCATION_LABEL = "Berlin"
+DEFAULT_LAYOUT = {
+    "canvas": {"width": 800, "height": 480},
+    "grid": {"cols": 6, "rows": 4},
+    "location": {"label": "Berlin", "latitude": 52.52, "longitude": 13.405,
+                 "timezone": "Europe/Berlin"},
+    "refresh_rate": 1800,
+    "show_borders": True,
+    "widgets": [
+        {"id": "w1", "type": "date",             "col": 0, "row": 0, "cols": 6, "rows": 1, "options": {}},
+        {"id": "w2", "type": "weather_now",      "col": 0, "row": 1, "cols": 3, "rows": 3, "options": {}},
+        {"id": "w3", "type": "weather_forecast", "col": 3, "row": 1, "cols": 3, "rows": 3, "options": {}},
+    ],
+}
 
-REFRESH_RATE = 1800   # seconds the device waits before polling again (1800 = 30 min)
 
-WIDTH, HEIGHT = 800, 480
+def load_layout():
+    try:
+        with open(LAYOUT_PATH) as fh:
+            return json.load(fh)
+    except Exception as exc:
+        print(f"layout.json not loaded ({exc}); using default.")
+        return DEFAULT_LAYOUT
 
-HERE       = os.path.dirname(os.path.abspath(__file__))
-PUBLIC_DIR = os.path.join(HERE, "public")   # the folder Cloudflare serves
-IMAGES_DIR = os.path.join(PUBLIC_DIR, "images")
-API_DIR    = os.path.join(PUBLIC_DIR, "api")
 
 # ---------------------------------------------------------------------------
-# Fonts -- production runs on Ubuntu (DejaVu); Mac fallback is Arial.
+# Fonts (DejaVu on the Ubuntu CI runner; Arial fallback on macOS)
 # ---------------------------------------------------------------------------
 FONT_CANDIDATES = {
     "regular": [
@@ -60,52 +74,71 @@ FONT_CANDIDATES = {
         "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
     ],
 }
+_FONT_CACHE = {}
 
 
 def load_font(style, size):
-    for path in FONT_CANDIDATES[style]:
-        if os.path.exists(path):
-            return ImageFont.truetype(path, size)
-    return ImageFont.load_default()
+    size = max(8, int(size))
+    key = (style, size)
+    if key not in _FONT_CACHE:
+        for path in FONT_CANDIDATES[style]:
+            if os.path.exists(path):
+                _FONT_CACHE[key] = ImageFont.truetype(path, size)
+                break
+        else:
+            _FONT_CACHE[key] = ImageFont.load_default()
+    return _FONT_CACHE[key]
+
+
+def text_wh(draw, text, font):
+    b = draw.textbbox((0, 0), text, font=font)
+    return b[2] - b[0], b[3] - b[1]
+
+
+def fit_font(draw, text, max_w, max_h, style="regular", start=48, mn=11):
+    """Largest font (<= start) whose text fits in max_w x max_h."""
+    size = int(start)
+    while size > mn:
+        f = load_font(style, size)
+        w, h = text_wh(draw, text, f)
+        if w <= max_w and h <= max_h:
+            return f
+        size -= 2
+    return load_font(style, mn)
 
 
 # ---------------------------------------------------------------------------
-# Weather -- Open-Meteo, free, no API key required.
+# Weather (Open-Meteo, free, no key) -- fetched once, shared by all widgets
 # ---------------------------------------------------------------------------
 WMO = {
     0: "Clear sky", 1: "Mainly clear", 2: "Partly cloudy", 3: "Overcast",
-    45: "Fog", 48: "Rime fog",
-    51: "Light drizzle", 53: "Drizzle", 55: "Heavy drizzle",
-    56: "Freezing drizzle", 57: "Freezing drizzle",
-    61: "Light rain", 63: "Rain", 65: "Heavy rain",
-    66: "Freezing rain", 67: "Freezing rain",
-    71: "Light snow", 73: "Snow", 75: "Heavy snow", 77: "Snow grains",
-    80: "Rain showers", 81: "Rain showers", 82: "Violent showers",
-    85: "Snow showers", 86: "Snow showers",
+    45: "Fog", 48: "Rime fog", 51: "Light drizzle", 53: "Drizzle", 55: "Heavy drizzle",
+    56: "Freezing drizzle", 57: "Freezing drizzle", 61: "Light rain", 63: "Rain",
+    65: "Heavy rain", 66: "Freezing rain", 67: "Freezing rain", 71: "Light snow",
+    73: "Snow", 75: "Heavy snow", 77: "Snow grains", 80: "Rain showers",
+    81: "Rain showers", 82: "Violent showers", 85: "Snow showers", 86: "Snow showers",
     95: "Thunderstorm", 96: "Thunderstorm", 99: "Thunderstorm + hail",
 }
 
 
-def get_weather():
-    """Return a dict with current + today's high/low, or None on failure."""
-    url = "https://api.open-meteo.com/v1/forecast"
-    params = {
-        "latitude": LATITUDE,
-        "longitude": LONGITUDE,
-        "current": "temperature_2m,weather_code",
-        "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max",
-        "timezone": TIMEZONE,
-        "forecast_days": 1,
-    }
+def get_weather(loc):
     try:
-        r = requests.get(url, params=params, timeout=20)
+        r = requests.get(
+            "https://api.open-meteo.com/v1/forecast",
+            params={
+                "latitude": loc["latitude"], "longitude": loc["longitude"],
+                "current": "temperature_2m,weather_code",
+                "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+                "timezone": loc["timezone"], "forecast_days": 1,
+            },
+            timeout=20,
+        )
         r.raise_for_status()
         d = r.json()
-        code = int(d["current"]["weather_code"])
         rain = d["daily"]["precipitation_probability_max"][0]
         return {
             "temp": round(d["current"]["temperature_2m"]),
-            "desc": WMO.get(code, "Unknown"),
+            "desc": WMO.get(int(d["current"]["weather_code"]), "Unknown"),
             "high": round(d["daily"]["temperature_2m_max"][0]),
             "low": round(d["daily"]["temperature_2m_min"][0]),
             "rain": None if rain is None else int(rain),
@@ -116,87 +149,117 @@ def get_weather():
 
 
 # ---------------------------------------------------------------------------
-# Calendar -- placeholder for now. Swap in real Google Calendar events later.
+# Widget renderers -- each draws inside a padded rect (x, y, w, h)
 # ---------------------------------------------------------------------------
-def get_calendar_events():
-    """Return a list of (time, title) tuples. Placeholder until wired up."""
-    return [
-        ("--:--", "Google Calendar not connected yet"),
-        ("", "Add your credentials to show today's events"),
-    ]
+def draw_date(d, rect, opts, ctx):
+    x, y, w, h = rect
+    fmt = opts.get("format", "%a %d.%m.%Y")
+    txt = ctx["now"].strftime(fmt).upper()
+    f = fit_font(d, txt, w, h, "bold", start=h)
+    d.text((x, y), txt, font=f, fill=0)
+
+
+def draw_weather_now(d, rect, opts, ctx):
+    x, y, w, h = rect
+    wx = ctx["weather"]
+    label = ctx["loc"]["label"]
+    hdr = f"WEATHER · {label}"
+    hf = fit_font(d, hdr, w, h * 0.2, "bold", start=h * 0.18)
+    _, hh = text_wh(d, hdr, hf)
+    d.text((x, y), hdr, font=hf, fill=0)
+    top = y + hh + max(6, int(h * 0.04))
+
+    if not wx:
+        f = fit_font(d, "Weather unavailable", w, h * 0.3, "regular", start=h * 0.2)
+        d.text((x, top), "Weather unavailable", font=f, fill=0)
+        return
+
+    temp = f"{wx['temp']}°"
+    tf = fit_font(d, temp, w, (y + h - top), "bold", start=(y + h - top))
+    tw, th = text_wh(d, temp, tf)
+    d.text((x, top), temp, font=tf, fill=0)
+
+    desc = wx["desc"]
+    if w - tw - 14 > 70:                      # room to the right of the temp
+        df = fit_font(d, desc, w - tw - 16, th * 0.5, "regular", start=th * 0.32)
+        _, dh = text_wh(d, desc, df)
+        d.text((x + tw + 16, top + (th - dh) // 2), desc, font=df, fill=0)
+    else:                                     # stack under the temp
+        df = fit_font(d, desc, w, (y + h) - (top + th) - 4, "regular", start=h * 0.18)
+        d.text((x, top + th + 4), desc, font=df, fill=0)
+
+
+def draw_weather_forecast(d, rect, opts, ctx):
+    x, y, w, h = rect
+    wx = ctx["weather"]
+    hdr = "FORECAST"
+    hf = fit_font(d, hdr, w, h * 0.2, "bold", start=h * 0.18)
+    _, hh = text_wh(d, hdr, hf)
+    d.text((x, y), hdr, font=hf, fill=0)
+    top = y + hh + max(6, int(h * 0.04))
+
+    if not wx:
+        f = fit_font(d, "Unavailable", w, h * 0.3, "regular", start=h * 0.2)
+        d.text((x, top), "Unavailable", font=f, fill=0)
+        return
+
+    rain = "--" if wx["rain"] is None else f"{wx['rain']}%"
+    lines = [f"High  {wx['high']}°", f"Low   {wx['low']}°", f"Rain  {rain}"]
+    avail = (y + h) - top
+    line_h = avail / len(lines)
+    lf = None
+    for ln in lines:                          # one font size that fits every line
+        f = fit_font(d, ln, w, line_h * 0.8, "regular", start=line_h * 0.8)
+        if lf is None or f.size < lf.size:
+            lf = f
+    cy = top
+    for ln in lines:
+        d.text((x, cy), ln, font=lf, fill=0)
+        cy += line_h
+
+
+def draw_text(d, rect, opts, ctx):
+    x, y, w, h = rect
+    txt = opts.get("content", "Text")
+    f = fit_font(d, txt, w, h, "regular", start=h)
+    d.text((x, y), txt, font=f, fill=0)
+
+
+WIDGETS = {
+    "date": draw_date,
+    "weather_now": draw_weather_now,
+    "weather_forecast": draw_weather_forecast,
+    "text": draw_text,
+}
 
 
 # ---------------------------------------------------------------------------
-# Drawing helpers
+# Compose the grid
 # ---------------------------------------------------------------------------
-def text_width(draw, text, font):
-    return draw.textbbox((0, 0), text, font=font)[2]
+def render(layout, ctx):
+    W = layout["canvas"]["width"]
+    H = layout["canvas"]["height"]
+    cols = max(1, layout["grid"]["cols"])
+    rows = max(1, layout["grid"]["rows"])
+    borders = layout.get("show_borders", True)
 
-
-def render(now, weather, events):
-    # Draw on 8-bit grayscale (smooth text), threshold to pure 1-bit at the end.
-    img = Image.new("L", (WIDTH, HEIGHT), 255)   # white
+    img = Image.new("L", (W, H), 255)
     d = ImageDraw.Draw(img)
-    BLACK = 0
+    cw, ch = W / cols, H / rows
+    PAD = 12
 
-    f_day   = load_font("bold", 46)
-    f_date  = load_font("regular", 26)
-    f_clock = load_font("bold", 120)
-    f_h2    = load_font("bold", 30)
-    f_temp  = load_font("bold", 96)
-    f_body  = load_font("regular", 30)
-    f_small = load_font("regular", 24)
+    for wdg in layout.get("widgets", []):
+        x = round(wdg["col"] * cw)
+        y = round(wdg["row"] * ch)
+        bw = round(wdg["cols"] * cw)
+        bh = round(wdg["rows"] * ch)
+        if borders:
+            d.rectangle([x + 3, y + 3, x + bw - 3, y + bh - 3], outline=0, width=1)
+        rect = (x + PAD, y + PAD, bw - 2 * PAD, bh - 2 * PAD)
+        fn = WIDGETS.get(wdg.get("type"))
+        if fn and rect[2] > 10 and rect[3] > 10:
+            fn(d, rect, wdg.get("options", {}), ctx)
 
-    M = 36  # margin
-
-    # ---- Header: clock (right) first, then day+date sized to fit beside it ----
-    clock = now.strftime("%H:%M")
-    cw = text_width(d, clock, f_clock)
-    clock_x = WIDTH - M - cw
-    d.text((clock_x, 20), clock, font=f_clock, fill=BLACK)
-
-    # Auto-shrink the date so it never collides with the clock, whatever the
-    # font (local Arial vs. the wider DejaVu used in CI render on the device).
-    date_str = now.strftime("%a %d.%m.%Y").upper()   # e.g. "FRI 20.11.2026"
-    dsize = 46
-    f_date_big = load_font("bold", dsize)
-    while text_width(d, date_str, f_date_big) > clock_x - M - 24 and dsize > 28:
-        dsize -= 2
-        f_date_big = load_font("bold", dsize)
-    d.text((M, 24), date_str, font=f_date_big, fill=BLACK)
-    d.text((M, 86), "Updated " + now.strftime("%H:%M %Z"),
-           font=f_small, fill=BLACK)
-
-    d.line((M, 168, WIDTH - M, 168), fill=BLACK, width=3)
-
-    # ---- Weather block ----
-    d.text((M, 186), f"WEATHER  ·  {LOCATION_LABEL}", font=f_h2, fill=BLACK)
-    if weather:
-        temp = f"{weather['temp']}°"
-        d.text((M, 224), temp, font=f_temp, fill=BLACK)
-        tw = text_width(d, temp, f_temp)
-        d.text((M + tw + 28, 246), weather["desc"], font=f_body, fill=BLACK)
-        rain_txt = "--" if weather["rain"] is None else f"{weather['rain']}%"
-        d.text((M + tw + 28, 288),
-               f"High {weather['high']}°   Low {weather['low']}°   Rain {rain_txt}",
-               font=f_body, fill=BLACK)
-    else:
-        d.text((M, 244), "Weather unavailable", font=f_body, fill=BLACK)
-
-    d.line((M, 338, WIDTH - M, 338), fill=BLACK, width=3)
-
-    # ---- Calendar block ----
-    d.text((M, 356), "TODAY", font=f_h2, fill=BLACK)
-    y = 398
-    for t, title in events:
-        if t:
-            d.text((M, y), t, font=f_body, fill=BLACK)
-            d.text((M + 120, y), title, font=f_body, fill=BLACK)
-        else:
-            d.text((M + 120, y), title, font=f_small, fill=BLACK)
-        y += 40
-
-    # Threshold to 1-bit. dither=NONE keeps text crisp (no speckle) for e-ink.
     return img.convert("1", dither=Image.NONE)
 
 
@@ -207,63 +270,48 @@ def main():
     os.makedirs(IMAGES_DIR, exist_ok=True)
     os.makedirs(API_DIR, exist_ok=True)
 
-    now = datetime.now(ZoneInfo(TIMEZONE))
-    weather = get_weather()
-    events = get_calendar_events()
+    layout = load_layout()
+    loc = layout.get("location", DEFAULT_LAYOUT["location"])
+    refresh_rate = int(layout.get("refresh_rate", 1800))
 
-    bitmap = render(now, weather, events)
+    now = datetime.now(ZoneInfo(loc["timezone"]))
+    needs_weather = any(
+        w.get("type", "").startswith("weather") for w in layout.get("widgets", [])
+    )
+    weather = get_weather(loc) if needs_weather else None
+    ctx = {"now": now, "weather": weather, "loc": loc}
 
-    # Encode the PNG once, in memory, so we can hash the exact bytes.
+    bitmap = render(layout, ctx)
+
     buf = io.BytesIO()
     bitmap.save(buf, format="PNG", optimize=True)
-    png_bytes = buf.getvalue()
+    png = buf.getvalue()
+    if len(png) > MAX_PNG_BYTES:
+        print(f"WARNING: image is {len(png)} bytes (> {MAX_PNG_BYTES}).")
 
-    if len(png_bytes) > MAX_PNG_BYTES:
-        print(f"WARNING: image is {len(png_bytes)} bytes (> {MAX_PNG_BYTES}).")
+    digest = hashlib.sha256(png).hexdigest()[:16]
+    filename = f"trmnl-{digest}.png"          # <=31 chars, changes with content
 
-    # Filename = short content hash, so it changes only when the picture changes
-    # and stays well under the TRMNL's 31-character limit.
-    digest = hashlib.sha256(png_bytes).hexdigest()[:16]
-    filename = f"trmnl-{digest}.png"          # e.g. trmnl-1a2b3c4d5e6f7a8b.png (23 chars)
-
-    # Keep the working tree to one screen image: drop old ones first.
     for old in glob.glob(os.path.join(IMAGES_DIR, "trmnl-*.png")):
         os.remove(old)
-
-    out_path = os.path.join(IMAGES_DIR, filename)
-    with open(out_path, "wb") as fh:
-        fh.write(png_bytes)
-    # Stable copy for the index.html web preview only (device never uses this).
+    with open(os.path.join(IMAGES_DIR, filename), "wb") as fh:
+        fh.write(png)
     with open(os.path.join(IMAGES_DIR, "latest.png"), "wb") as fh:
-        fh.write(png_bytes)
-    print(f"Wrote image: {out_path} ({len(png_bytes)} bytes)")
+        fh.write(png)                         # stable name for the editor/preview
+    print(f"Wrote image: {filename} ({len(png)} bytes)")
 
     image_url = f"{BASE_URL}/images/{filename}"
-
-    # api/display -- what the TRMNL polls every refresh_rate seconds.
-    display = {
-        "status": 0,
-        "image_url": image_url,
-        "filename": filename,
-        "refresh_rate": REFRESH_RATE,
-    }
+    display = {"status": 0, "image_url": image_url,
+               "filename": filename, "refresh_rate": refresh_rate}
     with open(os.path.join(API_DIR, "display"), "w") as fh:
         json.dump(display, fh, indent=2)
-    print("Wrote api/display ->", json.dumps(display))
 
-    # api/setup -- some BYOS firmware calls this once on first boot to register.
-    # Static values are fine: the static display endpoint ignores the api_key.
-    setup = {
-        "status": 200,
-        "api_key": "trmnl-static-key",
-        "friendly_id": "TRMNL01",
-        "image_url": image_url,
-        "filename": filename,
-        "message": "Welcome to your TRMNL dashboard",
-    }
+    setup = {"status": 200, "api_key": "trmnl-static-key", "friendly_id": "TRMNL01",
+             "image_url": image_url, "filename": filename,
+             "message": "Welcome to your TRMNL dashboard"}
     with open(os.path.join(API_DIR, "setup"), "w") as fh:
         json.dump(setup, fh, indent=2)
-    print("Wrote api/setup")
+    print("Wrote api/display and api/setup")
 
 
 if __name__ == "__main__":
