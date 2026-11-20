@@ -48,11 +48,20 @@
       "type": "text",
       "col": 0,
       "row": 1,
-      "cols": 6,
+      "cols": 3,
       "rows": 2,
       "options": {
         "content": "HELLO WORLD"
       }
+    },
+    {
+      "id": "w1z6r6",
+      "type": "daily_pun",
+      "col": 3,
+      "row": 1,
+      "cols": 3,
+      "rows": 2,
+      "options": {}
     }
   ]
 }
