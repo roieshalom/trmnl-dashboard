@@ -100,3 +100,5 @@ pip install -r requirements.txt
 python generate.py
 open public/images/latest.png
 ```
+
+# TRMNL OG 7.5" e-ink dashboard — served from Cloudflare Workers.
