@@ -51,7 +51,7 @@
       "cols": 3,
       "rows": 2,
       "options": {
-        "content": "HELLO <br> WORLD"
+        "content": "HELLO WORLD \ud83d\ude03"
       }
     },
     {
@@ -60,7 +60,7 @@
       "col": 3,
       "row": 1,
       "cols": 3,
-      "rows": 1,
+      "rows": 2,
       "options": {}
     }
   ]
