@@ -24,7 +24,8 @@
             display:flex; align-items:center; justify-content:center; text-align:center;
             font-size:12px; color:#1d4ed8; overflow:hidden; cursor:pointer; }
   .widget.sel { background:rgba(37,99,235,.22); outline:2px solid var(--accent); }
-  .widget small { display:block; color:#555; }
+  .widget span { display:flex; flex-direction:column; gap:3px; padding:4px; line-height:1.15; }
+  .widget small { font-size:10px; letter-spacing:.04em; text-transform:uppercase; color:#6b7280; }
   #marquee { position:absolute; border:2px dashed var(--accent); background:rgba(37,99,235,.12); display:none; pointer-events:none; }
   .row { display:flex; gap:8px; align-items:center; margin-bottom:8px; }
   .row label { font-size:13px; width:92px; color:#444; }
@@ -126,6 +127,7 @@ async function load(){
       refresh_rate:1800, show_borders:true, widgets:[] };
   }
   fillSettings(); drawGrid(); drawWidgets(); setStatus('Ready');
+  refreshData();
 }
 
 function fillSettings(){
@@ -145,14 +147,54 @@ function drawGrid(){
 }
 
 const TYPE_LABEL = {date:'Date', weather_now:'Weather', weather_forecast:'Forecast', text:'Text'};
+
+// Live data so the wireframe shows real values (not just labels).
+let wx = null;
+const WMO_JS = {0:'Clear sky',1:'Mainly clear',2:'Partly cloudy',3:'Overcast',45:'Fog',48:'Rime fog',
+  51:'Light drizzle',53:'Drizzle',55:'Heavy drizzle',56:'Freezing drizzle',57:'Freezing drizzle',
+  61:'Light rain',63:'Rain',65:'Heavy rain',66:'Freezing rain',67:'Freezing rain',71:'Light snow',
+  73:'Snow',75:'Heavy snow',77:'Snow grains',80:'Rain showers',81:'Rain showers',82:'Violent showers',
+  85:'Snow showers',86:'Snow showers',95:'Thunderstorm',96:'Thunderstorm',99:'Thunderstorm + hail'};
+function esc(s){ return String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+function strftimeJS(d, fmt){
+  const sd=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  const ld=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  const mo=['January','February','March','April','May','June','July','August','September','October','November','December'];
+  const p=n=>String(n).padStart(2,'0');
+  return (fmt||'%a %d.%m.%Y')
+    .replace(/%A/g,ld[d.getDay()]).replace(/%a/g,sd[d.getDay()])
+    .replace(/%d/g,p(d.getDate())).replace(/%m/g,p(d.getMonth()+1))
+    .replace(/%Y/g,d.getFullYear()).replace(/%B/g,mo[d.getMonth()])
+    .replace(/%H/g,p(d.getHours())).replace(/%M/g,p(d.getMinutes()));
+}
+async function fetchWeather(){
+  try{
+    const l=layout.location;
+    const u=`https://api.open-meteo.com/v1/forecast?latitude=${l.latitude}&longitude=${l.longitude}`
+      +`&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max`
+      +`&timezone=${encodeURIComponent(l.timezone)}&forecast_days=1`;
+    const d=await (await fetch(u)).json();
+    wx={ temp:Math.round(d.current.temperature_2m), desc:WMO_JS[d.current.weather_code]||'Unknown',
+      high:Math.round(d.daily.temperature_2m_max[0]), low:Math.round(d.daily.temperature_2m_min[0]),
+      rain:d.daily.precipitation_probability_max[0] };
+  }catch(e){ wx=null; }
+}
+function refreshData(){ fetchWeather().then(drawWidgets); }
+function widgetText(w){
+  if(w.type==='date') return strftimeJS(new Date(), w.options&&w.options.format).toUpperCase();
+  if(w.type==='text') return (w.options&&w.options.content)||'Text';
+  if(w.type==='weather_now') return wx ? `${wx.temp}°  ${wx.desc}` : 'Weather…';
+  if(w.type==='weather_forecast') return wx ? `H ${wx.high}°  L ${wx.low}°  R ${wx.rain==null?'--':wx.rain+'%'}` : 'Forecast…';
+  return w.type;
+}
 function drawWidgets(){
   [...stage.querySelectorAll('.widget')].forEach(e=>e.remove());
   const {cw,ch}=cellSize();
   for(const w of layout.widgets){
     const d=document.createElement('div'); d.className='widget'+(selected===w.id?' sel':'');
     d.style.cssText=`left:${w.col*cw}px;top:${w.row*ch}px;width:${w.cols*cw}px;height:${w.rows*ch}px`;
-    const extra = w.type==='text' ? (w.options&&w.options.content||'') : '';
-    d.innerHTML = `<span>${TYPE_LABEL[w.type]||w.type}${extra?`<small>${extra}</small>`:''}</span>`;
+    d.title = TYPE_LABEL[w.type]||w.type;
+    d.innerHTML = `<span><small>${esc(TYPE_LABEL[w.type]||w.type)}</small>${esc(widgetText(w))}</span>`;
     d.onclick=(e)=>{ e.stopPropagation(); select(w.id); };
     stage.appendChild(d);
   }
@@ -242,7 +284,7 @@ function applySettings(){
   // clamp widgets that now fall outside the grid
   layout.widgets=layout.widgets.filter(w=>w.col<layout.grid.cols && w.row<layout.grid.rows);
   layout.widgets.forEach(w=>{ w.cols=Math.min(w.cols,layout.grid.cols-w.col); w.rows=Math.min(w.rows,layout.grid.rows-w.row); });
-  drawGrid(); drawWidgets();
+  drawGrid(); drawWidgets(); refreshData();
 }
 [cols,rows,locLabel,lat,lon,tz,refresh,borders].forEach(el=>el.addEventListener('change', applySettings));
 
