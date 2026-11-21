@@ -57,14 +57,15 @@
       "id": "wvsjci",
       "type": "calendar",
       "col": 4,
-      "row": 1,
+      "row": 0,
       "cols": 4,
-      "rows": 5,
+      "rows": 6,
       "options": {
         "mode": "week"
       },
       "style": {
-        "border": false
+        "border": false,
+        "invert": true
       }
     },
     {
