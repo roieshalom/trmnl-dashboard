@@ -2,6 +2,27 @@
 
 Ideas and tasks for later. Nothing here is active yet.
 
+## Editor: single live-preview view (drop the flip)  — effort S–M
+Instead of flipping between wireframe and preview, show the live rendered
+preview full-time with a toggleable **grid overlay** on top. Edit directly on
+the rendered image; auto re-render (debounced) after each change rather than on
+a button. Work: remove flip card, keep preview `<img>` always visible, layer the
+grid/widget boxes over it for drag/select, add debounce + grid on/off toggle.
+
+## Scheduling / rules engine (foundation for the next few)  — effort M
+Named "appearances" (saved widget compositions) + rules:
+- Assign appearances to days of week / hours of day.
+- Update frequency by time: e.g. 00:00–06:00 no updates, daytime more frequent
+  (control via `refresh_rate` + skipping regeneration in quiet hours).
+- Switch appearance based on a Google Calendar all-day event (needs the secret
+  iCal hookup; reused by a future calendar widget).
+Build the engine once; each rule type is a small add-on. Order: frequency → day/hour → calendar.
+
+## Send messages to the display  — effort M (+M for WhatsApp)
+A "message" widget + a place to drop text that the render picks up. Optional:
+wire the user's WhatsApp bot to post the message (bot does an HTTP call or git
+write to a small store the Action reads).
+
 ## Low-battery indicator  ⬅ next up
 Show a small "⚠ Low battery" mark on the dashboard when the TRMNL's battery is
 low.
