@@ -16,7 +16,7 @@ import hashlib
 import io
 import json
 import os
-from datetime import datetime
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import requests
@@ -312,6 +312,78 @@ def draw_image(d, rect, opts, ctx, style):
         draw_line(d, "Image unavailable", x, y + h // 2, w, f, "center")
 
 
+# --- Calendar (Google "secret iCal" link; URL from env or a local .ical_url) ---
+def _ical_url():
+    url = os.environ.get("ICAL_URL")
+    if url:
+        return url.strip()
+    p = os.path.join(HERE, ".ical_url")
+    if os.path.exists(p):
+        return open(p).read().strip()
+    return None
+
+
+def get_calendar_today(now):
+    """Return (events, error). events = list of (time_str_or_None, title)."""
+    url = _ical_url()
+    if not url:
+        return None, "Calendar not connected"
+    try:
+        import icalendar
+        import recurring_ical_events
+        r = requests.get(url, timeout=25)
+        r.raise_for_status()
+        cal = icalendar.Calendar.from_ical(r.content)
+        start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        end = start + timedelta(days=1)
+        out = []
+        for e in recurring_ical_events.of(cal).between(start, end):
+            s = e.get("DTSTART").dt
+            title = str(e.get("SUMMARY", "(no title)"))
+            if hasattr(s, "hour"):            # timed event
+                st = s.astimezone(now.tzinfo) if s.tzinfo else s
+                out.append((st.strftime("%H:%M"), title))
+            else:                              # all-day event
+                out.append((None, title))
+        out.sort(key=lambda t: (t[0] or ""))
+        return out, None
+    except Exception as exc:
+        print(f"Calendar error: {exc}")
+        return None, "Calendar unavailable"
+
+
+def draw_calendar(d, rect, opts, ctx, style):
+    x, y, w, h = rect
+    align = style.get("align", "left")
+    valign = style.get("valign", "top")
+    lh_mult = float(style.get("line_height", 1.25))
+    top = y
+    if opts.get("show_title", True) and h > 50:
+        hdr = opts.get("title", "TODAY")
+        hf = fit_font(d, hdr, w, h * 0.16, "bold", start=max(12, int(h * 0.15)))
+        draw_line(d, hdr, x, y, w, hf, align)
+        top = y + text_wh(d, hdr, hf)[1] + 8
+
+    events, err = ctx.get("calendar", (None, "…"))
+    avail = (y + h) - top
+    if err or not events:
+        msg = err or "No events today"
+        f = fit_font(d, msg, w, min(avail, h * 0.3), "regular", start=h * 0.22)
+        draw_line(d, msg, x, top, w, f, align)
+        return
+
+    maxn = int(opts.get("max", 6))
+    lines = [(f"{t}  {s}" if t else f"• {s}") for t, s in events[:maxn]]
+    line_h = avail / max(1, len(lines))
+    f = None
+    for ln in lines:
+        ff = fit_font(d, ln, w, line_h * 0.82, "regular", start=line_h * 0.82)
+        if f is None or ff.size < f.size:
+            f = ff
+    lh = text_wh(d, "Ag", f)[1] * lh_mult
+    draw_block(d, lines, x, top, w, avail, f, lh, align, valign)
+
+
 def draw_weather_now(d, rect, opts, ctx, style):
     x, y, w, h = rect
     align = style.get("align", "left")
@@ -371,6 +443,7 @@ WIDGETS = {
     "text": draw_text,
     "daily_pun": draw_daily_pun,
     "image": draw_image,
+    "calendar": draw_calendar,
 }
 
 
@@ -425,6 +498,8 @@ def main():
     )
     weather = get_weather(loc) if needs_weather else None
     ctx = {"now": now, "weather": weather, "loc": loc}
+    if any(w.get("type") == "calendar" for w in layout.get("widgets", [])):
+        ctx["calendar"] = get_calendar_today(now)
 
     bitmap = render(layout, ctx)
 

@@ -33,6 +33,8 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Generate the dashboard into public/
+        env:
+          ICAL_URL: ${{ secrets.ICAL_URL }}
         run: python generate.py
 
       - name: Deploy to Cloudflare Workers (static assets)

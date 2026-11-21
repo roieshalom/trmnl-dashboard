@@ -12,3 +12,4 @@ public/api/setup
 public/images/*.png
 node_modules/
 .wrangler/
+.ical_url

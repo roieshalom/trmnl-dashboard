@@ -89,6 +89,7 @@
             <option value="text">Text</option>
             <option value="daily_pun">Daily pun (DE)</option>
             <option value="image">Image (daily)</option>
+            <option value="calendar">Calendar (today)</option>
           </select>
         </div>
         <div class="row" id="rowFormat"><label>Date format</label><input id="wFormat" placeholder="%a %d.%m.%Y"></div>
@@ -178,7 +179,7 @@ function drawGrid(){
     l.style.cssText=`left:0;top:${r*ch}px;width:${STAGE_W}px;height:1px`; stage.appendChild(l); }
 }
 
-const TYPE_LABEL = {date:'Date', weather_now:'Weather', weather_forecast:'Forecast', text:'Text', daily_pun:'Pun', image:'Image'};
+const TYPE_LABEL = {date:'Date', weather_now:'Weather', weather_forecast:'Forecast', text:'Text', daily_pun:'Pun', image:'Image', calendar:'Calendar'};
 
 // Live data so the wireframe shows real values (not just labels).
 let wx = null;
@@ -219,6 +220,7 @@ function widgetText(w){
   if(w.type==='weather_forecast') return wx ? `H ${wx.high}°  L ${wx.low}°  R ${wx.rain==null?'--':wx.rain+'%'}` : 'Forecast…';
   if(w.type==='daily_pun') return 'Witz des Tages (flip to preview)';
   if(w.type==='image') return ((w.options&&w.options.source)==='url'?'Custom image':'Daily photo')+' (flip to preview)';
+  if(w.type==='calendar') return "Today's events (flip to preview)";
   return w.type;
 }
 function drawWidgets(){
