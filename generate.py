@@ -323,8 +323,13 @@ def _ical_url():
     return None
 
 
-def get_calendar_today(now):
-    """Return (events, error). events = list of (time_str_or_None, title)."""
+WEEKDAY_DE = ["MONTAG", "DIENSTAG", "MITTWOCH", "DONNERSTAG",
+              "FREITAG", "SAMSTAG", "SONNTAG"]
+
+
+def get_calendar(now):
+    """Return (events, error) for the current week (Mon-Sun).
+    events = list of {date, time (HH:MM or None), title, all_day}."""
     url = _ical_url()
     if not url:
         return None, "Calendar not connected"
@@ -334,46 +339,120 @@ def get_calendar_today(now):
         r = requests.get(url, timeout=25)
         r.raise_for_status()
         cal = icalendar.Calendar.from_ical(r.content)
-        start = now.replace(hour=0, minute=0, second=0, microsecond=0)
-        end = start + timedelta(days=1)
+        monday = (now - timedelta(days=now.weekday())).replace(
+            hour=0, minute=0, second=0, microsecond=0)
+        end = monday + timedelta(days=7)
         out = []
-        for e in recurring_ical_events.of(cal).between(start, end):
+        for e in recurring_ical_events.of(cal).between(monday, end):
             s = e.get("DTSTART").dt
             title = str(e.get("SUMMARY", "(no title)"))
-            if hasattr(s, "hour"):            # timed event
+            if hasattr(s, "hour"):
                 st = s.astimezone(now.tzinfo) if s.tzinfo else s
-                out.append((st.strftime("%H:%M"), title))
-            else:                              # all-day event
-                out.append((None, title))
-        out.sort(key=lambda t: (t[0] or ""))
+                out.append({"date": st.date(), "time": st.strftime("%H:%M"),
+                            "title": title, "all_day": False})
+            else:
+                out.append({"date": s, "time": None, "title": title, "all_day": True})
         return out, None
     except Exception as exc:
         print(f"Calendar error: {exc}")
         return None, "Calendar unavailable"
 
 
+def _draw_cal_week(d, x, y, w, h, events, today):
+    """Weekly view: German weekday headers, events below, past days struck."""
+    from collections import defaultdict
+    by_day = defaultdict(list)
+    for e in events:
+        if e["all_day"]:                      # user wants all-day events ignored
+            continue
+        by_day[e["date"]].append(e)
+
+    monday = today - timedelta(days=today.weekday())
+    rows = []                                 # (kind, text, struck)
+    for i in range(7):
+        day = monday + timedelta(days=i)
+        evs = sorted(by_day.get(day, []), key=lambda e: (e["time"] or ""))
+        if not evs:
+            continue
+        struck = day < today
+        rows.append(("day", WEEKDAY_DE[i], struck))
+        for e in evs:
+            rows.append(("event", e["title"], struck))
+        rows.append(("sep", "", False))
+    if rows and rows[-1][0] == "sep":
+        rows.pop()
+    if not rows:
+        f = fit_font(d, "No events this week", w, h * 0.3, "regular", start=h * 0.2)
+        draw_line(d, "No events this week", x, y, w, f, "left")
+        return
+
+    line_h = h / len(rows)
+    size = max(10, int(line_h * 0.82))
+
+    def fits(sz):
+        fb, fr = load_font("bold", sz), load_font("regular", sz)
+        for k, t, _ in rows:
+            if k == "sep":
+                continue
+            ff = fb if k == "day" else fr
+            if text_wh(d, t, ff)[0] > (w if k == "day" else w - 14):
+                return False
+        return True
+
+    while size > 10 and not fits(size):
+        size -= 1
+    fb, fr = load_font("bold", size), load_font("regular", size)
+
+    cy = y
+    for k, t, struck in rows:
+        if k == "sep":
+            yy = int(cy + line_h / 2)
+            d.line((x, yy, x + w, yy), fill=0, width=1)
+        else:
+            font = fb if k == "day" else fr
+            tx = x if k == "day" else x + 14
+            d.text((tx, cy), t, font=font, fill=0)
+            if struck:
+                tw, th = text_wh(d, t, font)
+                sy = int(cy + th / 2)
+                d.line((tx, sy, tx + tw, sy), fill=0, width=2)
+        cy += line_h
+
+
 def draw_calendar(d, rect, opts, ctx, style):
     x, y, w, h = rect
+    mode = opts.get("mode", "today")
     align = style.get("align", "left")
     valign = style.get("valign", "top")
     lh_mult = float(style.get("line_height", 1.25))
+    events, err = ctx.get("calendar", (None, "…"))
+    today = ctx["now"].date()
+
     top = y
     if opts.get("show_title", True) and h > 50:
-        hdr = opts.get("title", "TODAY")
+        hdr = opts.get("title", "DIESE WOCHE" if mode == "week" else "TODAY")
         hf = fit_font(d, hdr, w, h * 0.16, "bold", start=max(12, int(h * 0.15)))
         draw_line(d, hdr, x, y, w, hf, align)
         top = y + text_wh(d, hdr, hf)[1] + 8
-
-    events, err = ctx.get("calendar", (None, "…"))
     avail = (y + h) - top
-    if err or not events:
-        msg = err or "No events today"
-        f = fit_font(d, msg, w, min(avail, h * 0.3), "regular", start=h * 0.22)
-        draw_line(d, msg, x, top, w, f, align)
+
+    if err:
+        f = fit_font(d, err, w, min(avail, h * 0.3), "regular", start=h * 0.22)
+        draw_line(d, err, x, top, w, f, align)
         return
 
-    maxn = int(opts.get("max", 6))
-    lines = [(f"{t}  {s}" if t else f"• {s}") for t, s in events[:maxn]]
+    if mode == "week":
+        _draw_cal_week(d, x, top, w, avail, events or [], today)
+        return
+
+    evs = sorted([e for e in (events or []) if e["date"] == today],
+                 key=lambda e: (e["time"] or ""))
+    if not evs:
+        f = fit_font(d, "No events today", w, min(avail, h * 0.3), "regular", start=h * 0.22)
+        draw_line(d, "No events today", x, top, w, f, align)
+        return
+    lines = [(f"{e['time']}  {e['title']}" if e["time"] else f"• {e['title']}")
+             for e in evs[:int(opts.get("max", 6))]]
     line_h = avail / max(1, len(lines))
     f = None
     for ln in lines:
@@ -499,7 +578,7 @@ def main():
     weather = get_weather(loc) if needs_weather else None
     ctx = {"now": now, "weather": weather, "loc": loc}
     if any(w.get("type") == "calendar" for w in layout.get("widgets", [])):
-        ctx["calendar"] = get_calendar_today(now)
+        ctx["calendar"] = get_calendar(now)
 
     bitmap = render(layout, ctx)
 

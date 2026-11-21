@@ -98,6 +98,8 @@
           <select id="iSource"><option value="picsum">Daily photo</option><option value="url">Custom URL</option></select></div>
         <div class="row" id="rowImgUrl"><label>Image URL</label><input id="iUrl" placeholder="https://..."></div>
         <div class="row" id="rowImgContrast"><label>High contrast</label><input id="iContrast" type="checkbox" style="flex:0;"></div>
+        <div class="row" id="rowCalMode"><label>Calendar</label>
+          <select id="iCalMode"><option value="today">Today</option><option value="week">This week</option></select></div>
         <div class="grid4">
           <div class="cell"><label>Column</label><input id="wCol" type="number" min="0"></div>
           <div class="cell"><label>Row</label><input id="wRow" type="number" min="0"></div>
@@ -302,6 +304,8 @@ function showInspector(){
   rowImgSrc.style.display = w.type==='image' ? 'flex':'none';
   rowImgContrast.style.display = w.type==='image' ? 'flex':'none';
   rowImgUrl.style.display = (w.type==='image' && iSource.value==='url') ? 'flex':'none';
+  rowCalMode.style.display = w.type==='calendar' ? 'flex':'none';
+  iCalMode.value=(w.options&&w.options.mode)||'today';
   const st=w.style||{};
   sAlign.value=st.align||'left';
   sVAlign.value=st.valign||'top';
@@ -323,6 +327,7 @@ function updateCurrent(){
   if(w.type==='date') w.options={format:wFormat.value||undefined};
   else if(w.type==='text') w.options={content:wContent.value||'Text'};
   else if(w.type==='image') w.options={source:iSource.value, url:iSource.value==='url'?(iUrl.value||''):undefined, contrast:iContrast.checked};
+  else if(w.type==='calendar') w.options={mode:iCalMode.value};
   else w.options={};
   const simple=(w.type==='date'||w.type==='text');
   const st={};
@@ -339,7 +344,7 @@ function updateCurrent(){
   drawWidgets(); showInspector();
 }
 ['change','input'].forEach(ev=>{
-  [wType,wCol,wRow,wCols,wRows,wFormat,wContent,iSource,iUrl,iContrast,sAlign,sVAlign,sLH,sWeight,sSize,sPad,sBorder].forEach(el=>el.addEventListener(ev, updateCurrent));
+  [wType,wCol,wRow,wCols,wRows,wFormat,wContent,iSource,iUrl,iContrast,iCalMode,sAlign,sVAlign,sLH,sWeight,sSize,sPad,sBorder].forEach(el=>el.addEventListener(ev, updateCurrent));
 });
 btnDelete.onclick=()=>{ layout.widgets=layout.widgets.filter(w=>w.id!==selected); selected=null;
   drawWidgets(); showInspector(); setStatus('Deleted'); };
