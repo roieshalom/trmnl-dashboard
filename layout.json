@@ -32,7 +32,10 @@
       "row": 0,
       "cols": 1,
       "rows": 1,
-      "options": {}
+      "options": {},
+      "style": {
+        "valign": "middle"
+      }
     },
     {
       "id": "wybwrt",
@@ -41,18 +44,20 @@
       "row": 0,
       "cols": 1,
       "rows": 1,
-      "options": {}
+      "options": {},
+      "style": {
+        "valign": "middle"
+      }
     },
     {
       "id": "wvsjci",
-      "type": "image",
+      "type": "calendar",
       "col": 0,
       "row": 1,
       "cols": 3,
       "rows": 2,
       "options": {
-        "source": "picsum",
-        "contrast": true
+        "mode": "week"
       }
     },
     {
@@ -62,7 +67,10 @@
       "row": 1,
       "cols": 3,
       "rows": 2,
-      "options": {}
+      "options": {},
+      "style": {
+        "valign": "middle"
+      }
     }
   ]
 }
