@@ -227,46 +227,46 @@ def draw_text(d, rect, opts, ctx, style):
     _simple(d, rect, opts.get("content", "Text"), style, "regular")
 
 
-# Curated, kid-friendly German puns (Flachwitze/Kinderwitze). One per day,
-# chosen by day-of-year, so it rotates on its own and works offline.
-GERMAN_KID_PUNS = [
-    "Was ist grün und klopft an der Tür? Ein Klopfsalat!",
-    "Was ist gelb und kann nicht schwimmen? Ein Bagger!",
-    "Was ist ein Keks unter einem Baum? Ein schattiges Plätzchen!",
-    "Zwei Tomaten gehen über die Straße. Eine fällt hin. Sagt die andere: „Komm, Ketchup!“",
-    "Warum nehmen Bienen Honig mit in die Schule? Weil sie Summen rechnen müssen!",
-    "Was sagt ein Mathebuch zum anderen? „Ich habe so viele Probleme!“",
-    "Was ist weiß und stört beim Frühstück? Eine Lawine!",
-    "Was liegt am Strand und spricht undeutlich? Eine Nuschel!",
-    "Warum hat der Marienkäfer immer gute Laune? Weil er die Punkte schon hat!",
-    "Was macht ein Clown im Büro? Faxen!",
-    "Was ist grün und läuft durch den Garten? Ein Rennsalat!",
-    "Was ist weiß und hüpft durch den Wald? Ein Jumpignon!",
-    "Warum können Geister so schlecht lügen? Weil man durch sie hindurchschaut!",
-    "Was ist rot und schlecht für die Zähne? Ein Ziegelstein!",
-    "Was ist blau und steht am Straßenrand? Eine Frostbeule!",
-    "Was macht ein Pirat am Computer? Er drückt die Enter-Taste!",
-    "Was ist klein, braun und läuft durch den Wald? Ein Waldmeister!",
-    "Was sitzt auf dem Baum und ruft „Aha“? Ein Uhu mit Sprachfehler!",
-    "Was ist grün und hüpft von Blatt zu Blatt? Ein Grashüpfer!",
-    "Was sagt die Null zur Acht? „Schöner Gürtel!“",
-    "Warum geht die Sonne jeden Abend unter? Weil sie müde ist!",
-    "Welchen Tag mögen Flöhe am liebsten? Den Hundstag!",
-    "Was ist gelb und schießt durch den Wald? Eine Banone!",
-    "Was ist braun und sitzt im Wald? Ein Igel beim Picknick!",
-    "Was ist rund, gelb und lacht den ganzen Tag? Ein Smiley!",
-    "Was ist orange und klingt wie ein Papagei? Eine Karotte!",
-    "Was ruft ein Keks, wenn er hinfällt? „Oh, Krümel!“",
-    "Warum lachen Giraffen immer so spät? Weil der Witz erst den langen Hals hochklettern muss!",
-    "Was ist grün und fliegt durchs Klassenzimmer? Eine Düsen-Erbse!",
-    "Welcher Fisch kann am besten rechnen? Ein Vier-Flosser!",
+# Curated, kid-friendly English jokes. One per day, chosen by day-of-year,
+# so it rotates on its own and works offline.
+KID_PUNS = [
+    "Why did the scarecrow win an award? He was outstanding in his field!",
+    "What do you call cheese that isn't yours? Nacho cheese!",
+    "Why can't you give Elsa a balloon? She will let it go!",
+    "What do you call a fish with no eyes? A fsh!",
+    "Why did the bicycle fall over? It was two-tired!",
+    "What do you call a bear with no teeth? A gummy bear!",
+    "Why did the math book look sad? It had too many problems!",
+    "What's orange and sounds like a parrot? A carrot!",
+    "Why did the banana go to the doctor? It wasn't peeling well!",
+    "What do you call a sleeping dinosaur? A dino-snore!",
+    "Why can't a nose be 12 inches long? Then it would be a foot!",
+    "What did one wall say to the other? Meet you at the corner!",
+    "Why are ghosts bad at lying? You can see right through them!",
+    "What do you call a magic dog? A labracadabrador!",
+    "Why did the cookie go to the hospital? It felt crummy!",
+    "What has ears but cannot hear? A cornfield!",
+    "Why did the student eat his homework? It was a piece of cake!",
+    "What do you call a boomerang that won't come back? A stick!",
+    "Why do bees have sticky hair? They use honeycombs!",
+    "What's a cat's favorite color? Purr-ple!",
+    "Why did the tomato turn red? It saw the salad dressing!",
+    "What do you call two birds in love? Tweethearts!",
+    "What did the ocean say to the beach? Nothing, it just waved!",
+    "Why did the golfer bring two pairs of pants? In case he got a hole in one!",
+    "What do you call a dinosaur with a big vocabulary? A thesaurus!",
+    "Why was the broom late? It over-swept!",
+    "What's a skeleton's least favorite room? The living room!",
+    "Why did the frog take the bus? His car got toad!",
+    "What do you call a pile of cats? A meow-ntain!",
+    "Why did the picture go to jail? It was framed!",
 ]
 
 
 def draw_daily_pun(d, rect, opts, ctx, style):
     x, y, w, h = rect
     doy = ctx["now"].timetuple().tm_yday
-    pun = GERMAN_KID_PUNS[doy % len(GERMAN_KID_PUNS)]
+    pun = KID_PUNS[doy % len(KID_PUNS)]
     align = style.get("align", "left")
     weight = style.get("weight", "regular")
 
@@ -275,7 +275,7 @@ def draw_daily_pun(d, rect, opts, ctx, style):
 
     top = y
     if opts.get("show_title", True) and h > 54:
-        hdr = opts.get("title", "WITZ DES TAGES")
+        hdr = opts.get("title", "JOKE OF THE DAY")
         hf = fit_font(d, hdr, w, h * 0.16, "bold", start=max(12, int(h * 0.15)))
         draw_line(d, hdr, x, y, w, hf, align)
         top = y + text_wh(d, hdr, hf)[1] + 12

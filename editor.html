@@ -87,7 +87,7 @@
             <option value="weather_now">Weather (now)</option>
             <option value="weather_forecast">Forecast (hi/lo/rain)</option>
             <option value="text">Text</option>
-            <option value="daily_pun">Daily pun (DE)</option>
+            <option value="daily_pun">Daily joke (EN)</option>
             <option value="image">Image (daily)</option>
             <option value="calendar">Calendar (today)</option>
           </select>
@@ -220,7 +220,7 @@ function widgetText(w){
   if(w.type==='text') return (w.options&&w.options.content)||'Text';
   if(w.type==='weather_now') return wx ? `${wx.temp}°  ${wx.desc}` : 'Weather…';
   if(w.type==='weather_forecast') return wx ? `H ${wx.high}°  L ${wx.low}°  R ${wx.rain==null?'--':wx.rain+'%'}` : 'Forecast…';
-  if(w.type==='daily_pun') return 'Witz des Tages (flip to preview)';
+  if(w.type==='daily_pun') return 'Joke of the day (flip to preview)';
   if(w.type==='image') return ((w.options&&w.options.source)==='url'?'Custom image':'Daily photo')+' (flip to preview)';
   if(w.type==='calendar') return "Today's events (flip to preview)";
   return w.type;
