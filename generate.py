@@ -556,6 +556,9 @@ def render(layout, ctx):
         fn = WIDGETS.get(wdg.get("type"))
         if fn and rect[2] > 10 and rect[3] > 10:
             fn(d, rect, wdg.get("options", {}), ctx, style)
+        if style.get("invert"):              # white-on-black tile
+            box = (x, y, x + bw, y + bh)
+            img.paste(ImageOps.invert(img.crop(box).convert("L")), (x, y))
 
     return img.convert("1", dither=Image.NONE)
 

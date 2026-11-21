@@ -120,6 +120,7 @@
             <div class="row"><label>Padding</label><input id="sPad" type="number" min="0"></div>
             <div class="row"><label>Border</label>
               <select id="sBorder"><option value="inherit">Default</option><option value="on">On</option><option value="off">Off</option></select></div>
+            <div class="row"><label>Invert</label><input id="sInvert" type="checkbox" style="flex:0;"></div>
           </div>
         </div>
         <button id="btnDelete" class="danger" style="margin-top:12px; width:100%;">Delete widget</button>
@@ -314,6 +315,7 @@ function showInspector(){
   sSize.value=st.size||0;
   sPad.value=(st.pad==null?12:st.pad);
   sBorder.value=(st.border==null)?'inherit':(st.border?'on':'off');
+  sInvert.checked=!!st.invert;
   const simple=(w.type==='date'||w.type==='text');
   rowWeight.style.display=simple?'flex':'none';
   rowSize.style.display=simple?'flex':'none';
@@ -340,11 +342,12 @@ function updateCurrent(){
   }
   const pad=+sPad.value; if(!isNaN(pad) && pad!==12) st.pad=pad;
   if(sBorder.value==='on') st.border=true; else if(sBorder.value==='off') st.border=false;
+  if(sInvert.checked) st.invert=true;
   w.style = Object.keys(st).length ? st : undefined;
   drawWidgets(); showInspector();
 }
 ['change','input'].forEach(ev=>{
-  [wType,wCol,wRow,wCols,wRows,wFormat,wContent,iSource,iUrl,iContrast,iCalMode,sAlign,sVAlign,sLH,sWeight,sSize,sPad,sBorder].forEach(el=>el.addEventListener(ev, updateCurrent));
+  [wType,wCol,wRow,wCols,wRows,wFormat,wContent,iSource,iUrl,iContrast,iCalMode,sAlign,sVAlign,sLH,sWeight,sSize,sPad,sBorder,sInvert].forEach(el=>el.addEventListener(ev, updateCurrent));
 });
 btnDelete.onclick=()=>{ layout.widgets=layout.widgets.filter(w=>w.id!==selected); selected=null;
   drawWidgets(); showInspector(); setStatus('Deleted'); };
