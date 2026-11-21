@@ -4,8 +4,8 @@
     "height": 480
   },
   "grid": {
-    "cols": 6,
-    "rows": 3
+    "cols": 8,
+    "rows": 6
   },
   "location": {
     "label": "Berlin",
@@ -23,53 +23,60 @@
       "row": 0,
       "cols": 4,
       "rows": 1,
-      "options": {}
+      "options": {},
+      "style": {
+        "border": false
+      }
     },
     {
       "id": "w3",
       "type": "weather_forecast",
-      "col": 4,
-      "row": 0,
-      "cols": 1,
-      "rows": 1,
+      "col": 0,
+      "row": 1,
+      "cols": 2,
+      "rows": 2,
       "options": {},
       "style": {
-        "valign": "middle"
+        "border": false
       }
     },
     {
       "id": "wybwrt",
       "type": "weather_now",
-      "col": 5,
-      "row": 0,
-      "cols": 1,
-      "rows": 1,
+      "col": 2,
+      "row": 1,
+      "cols": 2,
+      "rows": 2,
       "options": {},
       "style": {
-        "valign": "middle"
+        "valign": "middle",
+        "border": false
       }
     },
     {
       "id": "wvsjci",
       "type": "calendar",
-      "col": 0,
+      "col": 4,
       "row": 1,
-      "cols": 3,
-      "rows": 2,
+      "cols": 4,
+      "rows": 5,
       "options": {
         "mode": "week"
+      },
+      "style": {
+        "border": false
       }
     },
     {
-      "id": "w1z6r6",
-      "type": "daily_pun",
-      "col": 3,
-      "row": 1,
-      "cols": 3,
-      "rows": 2,
-      "options": {},
-      "style": {
-        "valign": "middle"
+      "id": "wqv72b",
+      "type": "image",
+      "col": 0,
+      "row": 3,
+      "cols": 4,
+      "rows": 3,
+      "options": {
+        "source": "picsum",
+        "contrast": true
       }
     }
   ]
