@@ -274,14 +274,14 @@ def draw_daily_pun(d, rect, opts, ctx, style):
     weight = style.get("weight", "regular")
 
     valign = style.get("valign", "top")
-    lh_mult = float(style.get("line_height", 1.15))
+    lh_mult = float(style.get("line_height", 1.05))
 
     top = y
     if opts.get("show_title", True) and h > 54:
         hdr = opts.get("title", "JOKE OF THE DAY")
         hf = fit_font(d, hdr, w, h * 0.16, "bold", start=max(12, int(h * 0.15)))
         draw_line(d, hdr, x, y, w, hf, align)
-        top = y + text_wh(d, hdr, hf)[1] + 12
+        top = y + text_wh(d, hdr, hf)[1] + max(18, int(h * 0.07))
 
     avail = (y + h) - top
     f, lines, lh = fit_wrapped(d, pun, w, avail, weight, start=avail, lh_mult=lh_mult)
@@ -436,7 +436,7 @@ def draw_calendar(d, rect, opts, ctx, style):
         hdr = opts.get("title", "DIESE WOCHE" if mode == "week" else "TODAY")
         hf = fit_font(d, hdr, w, h * 0.16, "bold", start=max(12, int(h * 0.15)))
         draw_line(d, hdr, x, y, w, hf, align)
-        top = y + text_wh(d, hdr, hf)[1] + 8
+        top = y + text_wh(d, hdr, hf)[1] + max(16, int(h * 0.06))
     avail = (y + h) - top
 
     if err:
