@@ -49,6 +49,15 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: deploy
+          # Re-apply the Worker's secrets on every deploy. A plain `wrangler
+          # deploy` was leaving the Worker without them, which silently broke
+          # the rebuild trigger. Values come from the repo secrets below.
+          secrets: |
+            GH_DISPATCH_TOKEN
+            CRON_KEY
+        env:
+          GH_DISPATCH_TOKEN: ${{ secrets.GH_DISPATCH_TOKEN }}
+          CRON_KEY: ${{ secrets.CRON_KEY }}
 
       - name: Secrets not set yet
         if: env.HAS_CF != 'true'
