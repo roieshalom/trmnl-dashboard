@@ -513,46 +513,45 @@ def get_bvg(opts, now):
         return None, "BVG unavailable"
 
 
+def draw_bus_icon(d, x, y, s):
+    w = int(s * 1.5)
+    lw = max(2, int(s * 0.09))
+    d.rounded_rectangle([x, y, x + w, y + s], radius=int(s * 0.18),
+                        outline=0, width=lw)
+    d.line([x + lw, y + int(s * 0.42), x + w - lw, y + int(s * 0.42)],
+           fill=0, width=max(1, int(s * 0.07)))          # window strip
+    r = max(2, int(s * 0.12))
+    for cx in (x + int(w * 0.28), x + int(w * 0.72)):     # wheels
+        d.ellipse([cx - r, y + s - r, cx + r, y + s + r], fill=0)
+
+
 def draw_bvg(d, rect, opts, ctx, style):
     x, y, w, h = rect
-    align = style.get("align", "left")
-    valign = style.get("valign", "top")
-    lh_mult = float(style.get("line_height", 1.1))
     now = ctx["now"]
     line = opts.get("line") or ""
     direction = opts.get("direction") or ""
-
-    top = y
-    if opts.get("show_title", True) and h > 50:
-        hdr = opts.get("title") or (
-            (f"{line} " if line else "") +
-            ("→ " + direction if direction else opts.get("stop", "BVG"))).strip()
-        hf = fit_font(d, hdr, w, h * 0.2, "bold", start=max(12, int(h * 0.16)))
-        draw_line(d, hdr, x, y, w, hf, align)
-        top = y + text_wh(d, hdr, hf)[1] + int(style.get("title_gap", max(12, int(h * 0.06))))
-    avail = (y + h) - top
-
     deps, err = get_bvg(opts, now)
+
+    row_h = h / 2
+    # Row 1: bus icon + "LINE -> DIRECTION"
+    header = (f"{line} → {direction}").strip().strip("→").strip() or "BVG"
+    icon_s = int(min(row_h * 0.6, 34))
+    hx = x + int(icon_s * 1.5) + 10
+    hf = fit_font(d, header, max(10, w - (hx - x)), row_h * 0.8, "bold", start=row_h * 0.8)
+    _, th = text_wh(d, header, hf)
+    draw_bus_icon(d, x, y + int((row_h - icon_s) / 2), icon_s)
+    d.text((hx, y + int((row_h - th) / 2)), header, font=hf, fill=0)
+
+    # Row 2: times, comma-separated
     if err or not deps:
         msg = err or "No departures"
-        f = fit_font(d, msg, w, min(avail, h * 0.3), "regular", start=h * 0.22)
-        draw_line(d, msg, x, top, w, f, align)
+        f = fit_font(d, msg, w, row_h * 0.7, "regular", start=row_h * 0.6)
+        d.text((x, int(y + row_h + (row_h - text_wh(d, msg, f)[1]) / 2)), msg, font=f, fill=0)
         return
-
-    count = int(opts.get("count", 3))
-    lines = []
-    for t, ln, dest in deps[:count]:
-        mins = max(0, int((t - now).total_seconds() // 60))
-        pre = "" if line else (ln + "  ")
-        lines.append(f"{pre}{t.strftime('%H:%M')}  ({mins}')")
-    line_h = avail / max(1, len(lines))
-    f = None
-    for ln2 in lines:
-        ff = fit_font(d, ln2, w, line_h * 0.82, "regular", start=line_h * 0.82)
-        if f is None or ff.size < f.size:
-            f = ff
-    lh = text_wh(d, "Ag", f)[1] * lh_mult
-    draw_block(d, lines, x, top, w, avail, f, lh, align, valign)
+    times = ", ".join(t.strftime("%H:%M") for t, _, _ in deps[:int(opts.get("count", 3))])
+    tf = fit_font(d, times, w, row_h * 0.7, "bold", start=row_h * 0.7)
+    _, th2 = text_wh(d, times, tf)
+    d.text((x, int(y + row_h + (row_h - th2) / 2)), times, font=tf, fill=0)
 
 
 def draw_weather_now(d, rect, opts, ctx, style):
