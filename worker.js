@@ -72,17 +72,23 @@ function secondsToNextHalfHour() {
 }
 
 function inQuietWindow() {
-  // True between 00:05 and 06:00 Europe/Berlin (handles summer/winter time).
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Europe/Berlin",
-    hourCycle: "h23",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).formatToParts(new Date());
-  const hh = +parts.find((p) => p.name === "hour").value;
-  const mm = +parts.find((p) => p.name === "minute").value;
-  const mins = hh * 60 + mm;
-  return mins >= 5 && mins < 360;          // 00:05 .. 06:00
+  // True between 00:05 and 06:00 Europe/Berlin.
+  // The Workers runtime can't do Intl with a named timezone, so compute the
+  // Berlin offset by hand: CEST (UTC+2) from the last Sunday of March 01:00
+  // UTC to the last Sunday of October 01:00 UTC, otherwise CET (UTC+1).
+  const now = new Date();
+  const year = now.getUTCFullYear();
+  const lastSundayUTC = (monthIndex) => {
+    const d = new Date(Date.UTC(year, monthIndex + 1, 1, 1, 0, 0, 0)); // 1st of next month
+    d.setUTCDate(d.getUTCDate() - 1 - ((d.getUTCDay() + 6) % 7));      // step back to Sunday
+    return d;
+  };
+  const dstStart = lastSundayUTC(2);   // last Sunday of March
+  const dstEnd = lastSundayUTC(9);     // last Sunday of October
+  const offsetH = now >= dstStart && now < dstEnd ? 2 : 1;
+  const berlin = new Date(now.getTime() + offsetH * 3600 * 1000);
+  const mins = berlin.getUTCHours() * 60 + berlin.getUTCMinutes();
+  return mins >= 5 && mins < 360;      // 00:05 .. 06:00
 }
 
 async function triggerRebuild(env) {
