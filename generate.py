@@ -660,6 +660,15 @@ def draw_weather_now(d, rect, opts, ctx, style):
     draw_line(d, desc, x, top + int(body_h * 0.66), w, df, align)
 
 
+def draw_rain_icon(d, x, y, s):
+    # A solid teardrop that fills an s-by-s box with top-left at (x, y).
+    r = s * 0.42
+    cx = x + s / 2.0
+    cy = y + s - r                       # round bottom sits near the baseline
+    d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=0)
+    d.polygon([(cx, y), (cx - r, cy), (cx + r, cy)], fill=0)   # pointed top
+
+
 def draw_weather_forecast(d, rect, opts, ctx, style):
     x, y, w, h = rect
     align = style.get("align", "left")
@@ -676,20 +685,35 @@ def draw_weather_forecast(d, rect, opts, ctx, style):
         draw_line(d, L("wx_na", lang), x, top, w, f, align)
         return
 
+    temp = f"{wx['high']}°-{wx['low']}°"
     rain = "--" if wx["rain"] is None else f"{wx['rain']}%"
-    lines = [f"{L('High', lang)}  {wx['high']}°", f"{L('Low', lang)}  {wx['low']}°",
-             f"{L('Rain', lang)}  {rain}"]
+
     avail = (y + h) - top
-    line_h = avail / len(lines)
-    lf = None
-    for ln in lines:                          # one font size that fits every line
-        f = fit_font(d, ln, w, line_h * 0.8, "regular", start=line_h * 0.8)
-        if lf is None or f.size < lf.size:
-            lf = f
-    cy = top
-    for ln in lines:
-        draw_line(d, ln, x, cy, w, lf, align)
-        cy += line_h
+    line_h = avail / 2
+    icon_s = int(line_h * 0.6)
+    gap = max(4, int(icon_s * 0.35))
+    # One font size that fits both lines (rain line minus the icon's room).
+    f1 = fit_font(d, temp, w, line_h * 0.8, "regular", start=line_h * 0.8)
+    f2 = fit_font(d, rain, max(10, w - icon_s - gap), line_h * 0.8,
+                  "regular", start=line_h * 0.8)
+    lf = f1 if f1.size <= f2.size else f2
+
+    # Line 1: X°-Y°
+    draw_line(d, temp, x, top, w, lf, align)
+
+    # Line 2: raindrop + ZZ%
+    tw, th = text_wh(d, rain, lf)
+    group_w = icon_s + gap + tw
+    if align == "center":
+        gx = x + (w - group_w) / 2
+    elif align == "right":
+        gx = x + w - group_w
+    else:
+        gx = x
+    ry = top + line_h
+    draw_rain_icon(d, int(gx), int(ry + (line_h - icon_s) / 2), icon_s)
+    d.text((int(gx + icon_s + gap), int(ry + (line_h - th) / 2)),
+           rain, font=lf, fill=0)
 
 
 WIDGETS = {
