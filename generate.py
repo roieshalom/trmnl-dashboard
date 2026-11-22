@@ -466,6 +466,92 @@ def draw_calendar(d, rect, opts, ctx, style):
     draw_block(d, lines, x, top, w, avail, f, lh, align, valign)
 
 
+def _bvg_stop_id(name):
+    r = requests.get("https://v6.bvg.transport.rest/locations",
+                     params={"query": name, "results": 1, "stops": "true",
+                             "addresses": "false", "poi": "false"}, timeout=20)
+    r.raise_for_status()
+    d = r.json()
+    return d[0]["id"] if d else None
+
+
+def get_bvg(opts, now):
+    """Return (departures, error). departures = list of (datetime, line, dest)."""
+    stop = opts.get("stop")
+    if not stop:
+        return None, "No stop set"
+    try:
+        sid = stop if str(stop).isdigit() else _bvg_stop_id(stop)
+        if not sid:
+            return None, "Stop not found"
+        r = requests.get(f"https://v6.bvg.transport.rest/stops/{sid}/departures",
+                         params={"duration": 120, "results": 40}, timeout=20)
+        r.raise_for_status()
+        data = r.json()
+        deps = data.get("departures", data if isinstance(data, list) else [])
+        line = (opts.get("line") or "").lower()
+        dirf = (opts.get("direction") or "").lower()
+        out = []
+        for dep in deps:
+            ln = ((dep.get("line") or {}).get("name") or "")
+            dest = dep.get("direction") or ""
+            if line and ln.lower() != line:
+                continue
+            if dirf and dirf not in dest.lower():
+                continue
+            when = dep.get("when") or dep.get("plannedWhen")
+            if not when:
+                continue
+            out.append((datetime.fromisoformat(when), ln, dest))
+        out.sort(key=lambda t: t[0])
+        return out, None
+    except Exception as exc:
+        print(f"BVG error: {exc}")
+        return None, "BVG unavailable"
+
+
+def draw_bvg(d, rect, opts, ctx, style):
+    x, y, w, h = rect
+    align = style.get("align", "left")
+    valign = style.get("valign", "top")
+    lh_mult = float(style.get("line_height", 1.1))
+    now = ctx["now"]
+    line = opts.get("line") or ""
+    direction = opts.get("direction") or ""
+
+    top = y
+    if opts.get("show_title", True) and h > 50:
+        hdr = opts.get("title") or (
+            (f"{line} " if line else "") +
+            ("→ " + direction if direction else opts.get("stop", "BVG"))).strip()
+        hf = fit_font(d, hdr, w, h * 0.2, "bold", start=max(12, int(h * 0.16)))
+        draw_line(d, hdr, x, y, w, hf, align)
+        top = y + text_wh(d, hdr, hf)[1] + int(style.get("title_gap", max(12, int(h * 0.06))))
+    avail = (y + h) - top
+
+    deps, err = get_bvg(opts, now)
+    if err or not deps:
+        msg = err or "No departures"
+        f = fit_font(d, msg, w, min(avail, h * 0.3), "regular", start=h * 0.22)
+        draw_line(d, msg, x, top, w, f, align)
+        return
+
+    count = int(opts.get("count", 3))
+    lines = []
+    for t, ln, dest in deps[:count]:
+        mins = max(0, int((t - now).total_seconds() // 60))
+        pre = "" if line else (ln + "  ")
+        lines.append(f"{pre}{t.strftime('%H:%M')}  ({mins}')")
+    line_h = avail / max(1, len(lines))
+    f = None
+    for ln2 in lines:
+        ff = fit_font(d, ln2, w, line_h * 0.82, "regular", start=line_h * 0.82)
+        if f is None or ff.size < f.size:
+            f = ff
+    lh = text_wh(d, "Ag", f)[1] * lh_mult
+    draw_block(d, lines, x, top, w, avail, f, lh, align, valign)
+
+
 def draw_weather_now(d, rect, opts, ctx, style):
     x, y, w, h = rect
     align = style.get("align", "left")
@@ -526,6 +612,7 @@ WIDGETS = {
     "daily_pun": draw_daily_pun,
     "image": draw_image,
     "calendar": draw_calendar,
+    "bvg": draw_bvg,
 }
 
 
