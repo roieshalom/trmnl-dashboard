@@ -96,7 +96,7 @@
         "stop": "Otto-Suhr-Allee/Leibnizstr.",
         "line": "101",
         "direction": "Mommsentrasse",
-        "count": 3
+        "count": 5
       }
     },
     {
@@ -110,7 +110,7 @@
         "stop": "Otto-Suhr-Alle/Leibnitzstrasse",
         "line": "M45",
         "direction": "Schloss charlottenburg",
-        "count": 3
+        "count": 5
       }
     },
     {
@@ -124,7 +124,7 @@
         "stop": "Richard Wagner Platz",
         "line": "U7",
         "direction": "wilmersdorferstrasse",
-        "count": 3
+        "count": 5
       }
     }
   ]
