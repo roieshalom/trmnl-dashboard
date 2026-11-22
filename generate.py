@@ -378,7 +378,7 @@ def _draw_cal_week(d, x, y, w, h, events, today):
         if not evs:
             continue
         struck = day < today
-        rows.append(("day", WEEKDAY_DE[i], struck))
+        rows.append(("day", WEEKDAY_DE[i], False))  # never strike the weekday
         for e in evs:
             rows.append(("event", e["title"], struck))
         rows.append(("sep", "", False))
