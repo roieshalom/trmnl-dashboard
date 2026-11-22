@@ -228,7 +228,7 @@ function widgetText(w){
   if(w.type==='date') return strftimeJS(new Date(), w.options&&w.options.format).toUpperCase();
   if(w.type==='text') return (w.options&&w.options.content)||'Text';
   if(w.type==='weather_now') return wx ? `${wx.temp}°  ${wx.desc}` : 'Weather…';
-  if(w.type==='weather_forecast') return wx ? `H ${wx.high}°  L ${wx.low}°  R ${wx.rain==null?'--':wx.rain+'%'}` : 'Forecast…';
+  if(w.type==='weather_forecast') return wx ? `${wx.high}°-${wx.low}°   🌧 ${wx.rain==null?'--':wx.rain+'%'}` : 'Forecast…';
   if(w.type==='daily_pun') return 'Joke of the day (flip to preview)';
   if(w.type==='image') return ((w.options&&w.options.source)==='url'?'Custom image':'Daily photo')+' (flip to preview)';
   if(w.type==='calendar') return "Today's events (flip to preview)";

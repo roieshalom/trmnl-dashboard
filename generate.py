@@ -661,12 +661,22 @@ def draw_weather_now(d, rect, opts, ctx, style):
 
 
 def draw_rain_icon(d, x, y, s):
-    # A solid teardrop that fills an s-by-s box with top-left at (x, y).
-    r = s * 0.42
-    cx = x + s / 2.0
-    cy = y + s - r                       # round bottom sits near the baseline
-    d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=0)
-    d.polygon([(cx, y), (cx - r, cy), (cx + r, cy)], fill=0)   # pointed top
+    # A rain-cloud glyph: a cloud silhouette with three streaks of rain below,
+    # drawn to fill an s-by-s box with top-left at (x, y).
+    cw = s
+    ch = s * 0.6                         # cloud band height
+    base = y + ch                        # flat bottom of the cloud
+    r1, r2, r3 = ch * 0.42, ch * 0.30, ch * 0.34     # centre, left, right puffs
+    cxl, cxc, cxr = x + cw * 0.30, x + cw * 0.52, x + cw * 0.72
+    d.ellipse([cxc - r1, base - 2 * r1, cxc + r1, base], fill=0)
+    d.ellipse([cxl - r2, base - 2 * r2, cxl + r2, base], fill=0)
+    d.ellipse([cxr - r3, base - 2 * r3, cxr + r3, base], fill=0)
+    d.rectangle([x + cw * 0.18, base - r2 * 1.3, x + cw * 0.82, base], fill=0)
+    lw = max(2, int(s * 0.08))
+    ry0, ry1 = base + s * 0.1, y + s
+    for fx in (0.34, 0.52, 0.70):        # three diagonal rain streaks
+        sx = x + cw * fx
+        d.line([sx + s * 0.05, ry0, sx - s * 0.05, ry1], fill=0, width=lw)
 
 
 def draw_weather_forecast(d, rect, opts, ctx, style):
