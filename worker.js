@@ -31,8 +31,8 @@ export default {
       if (!env.CRON_KEY || request.headers.get("x-cron-key") !== env.CRON_KEY) {
         return new Response("forbidden\n", { status: 403 });
       }
-      await triggerRebuild(env);
-      return new Response("rebuild triggered\n", { status: 200 });
+      const result = await triggerRebuild(env);
+      return new Response(`rebuild: ${result}\n`, { status: 200 });
     }
 
     if (url.pathname === "/api/display") {
@@ -104,8 +104,8 @@ function inQuietWindow() {
 }
 
 async function triggerRebuild(env) {
-  if (!env.GH_DISPATCH_TOKEN) return;          // secret not set yet — skip
-  await fetch(
+  if (!env.GH_DISPATCH_TOKEN) return "no GH_DISPATCH_TOKEN secret";
+  const res = await fetch(
     `https://api.github.com/repos/${GH_REPO}/actions/workflows/${GH_WORKFLOW}/dispatches`,
     {
       method: "POST",
@@ -114,8 +114,13 @@ async function triggerRebuild(env) {
         Accept: "application/vnd.github+json",
         "User-Agent": "trmnl-dashboard-cron",   // GitHub rejects requests with none
         "Content-Type": "application/json",
+        "X-GitHub-Api-Version": "2022-11-28",
       },
       body: JSON.stringify({ ref: "main" }),
     }
   );
+  // GitHub returns 204 No Content on success. Surface anything else.
+  if (res.status === 204) return "ok (204)";
+  const body = await res.text().catch(() => "");
+  return `HTTP ${res.status} ${body.slice(0, 300)}`;
 }
