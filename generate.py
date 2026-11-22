@@ -484,20 +484,23 @@ def get_bvg(opts, now):
         sid = stop if str(stop).isdigit() else _bvg_stop_id(stop)
         if not sid:
             return None, "Stop not found"
+        params = {"duration": 120, "results": 40}
+        direction = opts.get("direction")
+        if direction:                          # filter toward a stop (not headsign)
+            did = direction if str(direction).isdigit() else _bvg_stop_id(direction)
+            if did:
+                params["direction"] = did
         r = requests.get(f"https://v6.bvg.transport.rest/stops/{sid}/departures",
-                         params={"duration": 120, "results": 40}, timeout=20)
+                         params=params, timeout=20)
         r.raise_for_status()
         data = r.json()
         deps = data.get("departures", data if isinstance(data, list) else [])
         line = (opts.get("line") or "").lower()
-        dirf = (opts.get("direction") or "").lower()
         out = []
         for dep in deps:
             ln = ((dep.get("line") or {}).get("name") or "")
             dest = dep.get("direction") or ""
             if line and ln.lower() != line:
-                continue
-            if dirf and dirf not in dest.lower():
                 continue
             when = dep.get("when") or dep.get("plannedWhen")
             if not when:
