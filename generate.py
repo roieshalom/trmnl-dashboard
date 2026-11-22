@@ -556,6 +556,9 @@ def _bvg_stop_id(name):
     return d[0]["id"] if d else None
 
 
+BVG_MIN_LEAD_MIN = 5          # hide buses leaving sooner than this (can't catch them)
+
+
 def get_bvg(opts, now):
     """Return (departures, error). departures = list of (datetime, line, dest)."""
     stop = opts.get("stop")
@@ -586,7 +589,10 @@ def get_bvg(opts, now):
             when = dep.get("when") or dep.get("plannedWhen")
             if not when:
                 continue
-            out.append((datetime.fromisoformat(when), ln, dest))
+            dt = datetime.fromisoformat(when)
+            if dt < now + timedelta(minutes=BVG_MIN_LEAD_MIN):
+                continue                            # leaving too soon to catch
+            out.append((dt, ln, dest))
         out.sort(key=lambda t: t[0])
         return out, None
     except Exception as exc:
