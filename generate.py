@@ -164,30 +164,33 @@ WMO = {
 
 
 def get_weather(loc):
-    try:
-        r = requests.get(
-            "https://api.open-meteo.com/v1/forecast",
-            params={
-                "latitude": loc["latitude"], "longitude": loc["longitude"],
-                "current": "temperature_2m,weather_code",
-                "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max",
-                "timezone": loc["timezone"], "forecast_days": 1,
-            },
-            timeout=20,
-        )
-        r.raise_for_status()
-        d = r.json()
-        rain = d["daily"]["precipitation_probability_max"][0]
-        return {
-            "temp": round(d["current"]["temperature_2m"]),
-            "desc": WMO.get(int(d["current"]["weather_code"]), "Unknown"),
-            "high": round(d["daily"]["temperature_2m_max"][0]),
-            "low": round(d["daily"]["temperature_2m_min"][0]),
-            "rain": None if rain is None else int(rain),
-        }
-    except Exception as exc:
-        print(f"Weather fetch failed: {exc}")
-        return None
+    import time
+    for attempt in range(3):
+        try:
+            r = requests.get(
+                "https://api.open-meteo.com/v1/forecast",
+                params={
+                    "latitude": loc["latitude"], "longitude": loc["longitude"],
+                    "current": "temperature_2m,weather_code",
+                    "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+                    "timezone": loc["timezone"], "forecast_days": 1,
+                },
+                timeout=20,
+            )
+            r.raise_for_status()
+            d = r.json()
+            rain = d["daily"]["precipitation_probability_max"][0]
+            return {
+                "temp": round(d["current"]["temperature_2m"]),
+                "desc": WMO.get(int(d["current"]["weather_code"]), "Unknown"),
+                "high": round(d["daily"]["temperature_2m_max"][0]),
+                "low": round(d["daily"]["temperature_2m_min"][0]),
+                "rain": None if rain is None else int(rain),
+            }
+        except Exception as exc:
+            print(f"Weather fetch failed (attempt {attempt + 1}): {exc}")
+            time.sleep(2)
+    return None
 
 
 # ---------------------------------------------------------------------------
