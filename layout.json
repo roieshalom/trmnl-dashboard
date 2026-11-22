@@ -31,7 +31,7 @@
     {
       "id": "w3",
       "type": "weather_forecast",
-      "col": 0,
+      "col": 2,
       "row": 1,
       "cols": 2,
       "rows": 2,
@@ -43,7 +43,7 @@
     {
       "id": "wybwrt",
       "type": "weather_now",
-      "col": 2,
+      "col": 0,
       "row": 1,
       "cols": 2,
       "rows": 2,
@@ -59,25 +59,30 @@
       "col": 4,
       "row": 0,
       "cols": 4,
-      "rows": 6,
+      "rows": 4,
       "options": {
         "mode": "week"
       },
       "style": {
+        "line_height": 0.05,
         "border": false,
-        "invert": true
+        "invert": true,
+        "title_gap": 40
       }
     },
     {
       "id": "wqv72b",
       "type": "image",
-      "col": 0,
-      "row": 3,
+      "col": 4,
+      "row": 4,
       "cols": 4,
-      "rows": 3,
+      "rows": 2,
       "options": {
         "source": "picsum",
         "contrast": true
+      },
+      "style": {
+        "border": false
       }
     }
   ]
