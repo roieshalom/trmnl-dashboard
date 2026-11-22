@@ -4,11 +4,13 @@ name: Update TRMNL dashboard
 # wrangler (Direct Upload). This does NOT rely on Git auto-deploy and does NOT
 # count against Cloudflare's monthly build quota.
 on:
-  schedule:
-    - cron: "*/30 * * * *"   # every 30 minutes (UTC)
+  # Scheduling is driven by a Cloudflare Cron Trigger (see wrangler.jsonc),
+  # which calls this workflow via workflow_dispatch a few minutes before the
+  # device wakes. GitHub's own `schedule:` was unreliable and, when it did
+  # fire, raced the device at :00/:30 — so it's intentionally not used here.
   push:
     branches: [main]          # also redeploy when you change the code
-  workflow_dispatch:          # run by hand from the Actions tab
+  workflow_dispatch:          # triggered by the Cloudflare cron (and by hand)
 
 concurrency:
   group: update-dashboard
