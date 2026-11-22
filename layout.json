@@ -84,6 +84,48 @@
       "style": {
         "border": false
       }
+    },
+    {
+      "id": "wha0te",
+      "type": "bvg",
+      "col": 0,
+      "row": 3,
+      "cols": 4,
+      "rows": 1,
+      "options": {
+        "stop": "Otto-Suhr-Allee/Leibnizstr.",
+        "line": "101",
+        "direction": "Mommsentrasse",
+        "count": 3
+      }
+    },
+    {
+      "id": "wk3jbm",
+      "type": "bvg",
+      "col": 0,
+      "row": 4,
+      "cols": 4,
+      "rows": 1,
+      "options": {
+        "stop": "Otto-Suhr-Alle/Leibnitzstrasse",
+        "line": "M45",
+        "direction": "Schloss charlottenburg",
+        "count": 3
+      }
+    },
+    {
+      "id": "w3i33z",
+      "type": "bvg",
+      "col": 0,
+      "row": 5,
+      "cols": 4,
+      "rows": 1,
+      "options": {
+        "stop": "Richard Wagner Platz",
+        "line": "U7",
+        "direction": "wilmersdorferstrasse",
+        "count": 3
+      }
     }
   ]
 }
