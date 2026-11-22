@@ -38,6 +38,11 @@ export default {
 
       data.refresh_rate = secondsToNextHalfHour();
 
+      // Force a full-flash e-ink refresh (no ghosting) during the day, but
+      // let it do the quiet fast/partial refresh overnight (00:05–06:00
+      // Berlin) so the screen doesn't blink while you sleep.
+      data.maximum_compatibility = !inQuietWindow();
+
       return new Response(JSON.stringify(data), {
         headers: {
           "content-type": "application/json; charset=utf-8",
@@ -64,6 +69,20 @@ function secondsToNextHalfHour() {
   if (secs < 300) secs += 1800;
 
   return secs;
+}
+
+function inQuietWindow() {
+  // True between 00:05 and 06:00 Europe/Berlin (handles summer/winter time).
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Berlin",
+    hourCycle: "h23",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).formatToParts(new Date());
+  const hh = +parts.find((p) => p.name === "hour").value;
+  const mm = +parts.find((p) => p.name === "minute").value;
+  const mins = hh * 60 + mm;
+  return mins >= 5 && mins < 360;          // 00:05 .. 06:00
 }
 
 async function triggerRebuild(env) {
