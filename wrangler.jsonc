@@ -23,5 +23,12 @@
     "directory": "./public",
     "binding": "ASSETS",
     "run_worker_first": ["/api/display"]
+  },
+
+  // Reliable regeneration: Cloudflare fires the Worker's scheduled() handler
+  // every 30 minutes, which tells the GitHub Action to rebuild the dashboard.
+  // This replaces GitHub's own (unreliable) cron.
+  "triggers": {
+    "crons": ["*/30 * * * *"]
   }
 }

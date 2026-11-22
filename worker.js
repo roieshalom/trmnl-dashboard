@@ -1,15 +1,25 @@
 // Tiny Worker in front of the static files.
 //
-// Everything is still served straight from ./public EXCEPT /api/display.
-// For that one request we take the static JSON the generator produced and
-// overwrite `refresh_rate` with the number of seconds left until the next
-// round :00 or :30. The TRMNL device sleeps for exactly that long, so it
-// always wakes up on the half-hour grid instead of drifting.
+// 1. fetch():     Everything is served straight from ./public EXCEPT
+//    /api/display, where we overwrite `refresh_rate` with the seconds left
+//    until the next round :00 / :30 so the device wakes on the half-hour grid.
+//    (Boundaries are on the minute, the same wall-clock moment in every
+//    timezone, so UTC math is correct for Berlin too.)
 //
-// Boundaries are on the minute (:00 / :30), which is the same wall-clock
-// moment in every timezone, so UTC math is correct for Berlin too.
+// 2. scheduled(): A Cloudflare Cron Trigger fires every 30 minutes and tells
+//    the GitHub Action to regenerate the dashboard. GitHub's own cron is
+//    unreliable (it silently drops most scheduled runs), so Cloudflare's
+//    reliable cron does the poking instead. Needs a GitHub token in the
+//    GH_DISPATCH_TOKEN secret (set in the Cloudflare dashboard).
+
+const GH_REPO = "roieshalom/trmnl-dashboard";
+const GH_WORKFLOW = "update.yml";
 
 export default {
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(triggerRebuild(env));
+  },
+
   async fetch(request, env) {
     const url = new URL(request.url);
 
@@ -54,4 +64,21 @@ function secondsToNextHalfHour() {
   if (secs < 300) secs += 1800;
 
   return secs;
+}
+
+async function triggerRebuild(env) {
+  if (!env.GH_DISPATCH_TOKEN) return;          // secret not set yet — skip
+  await fetch(
+    `https://api.github.com/repos/${GH_REPO}/actions/workflows/${GH_WORKFLOW}/dispatches`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${env.GH_DISPATCH_TOKEN}`,
+        Accept: "application/vnd.github+json",
+        "User-Agent": "trmnl-dashboard-cron",   // GitHub rejects requests with none
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ ref: "main" }),
+    }
+  );
 }
