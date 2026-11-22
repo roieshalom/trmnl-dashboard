@@ -114,6 +114,8 @@
         <div class="sub" data-key="style">
           <h2 class="ptitle">Style</h2>
           <div class="pbody">
+            <div class="row" id="rowLang"><label>Language</label>
+              <select id="sLang"><option value="en">English</option><option value="de">Deutsch</option></select></div>
             <div class="row"><label>Align</label>
               <select id="sAlign"><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></div>
             <div class="row"><label>V-align</label>
@@ -321,6 +323,8 @@ function showInspector(){
   bDir.value=(w.options&&w.options.direction)||'';
   bCount.value=(w.options&&w.options.count)||'';
   const st=w.style||{};
+  sLang.value=st.lang||'en';
+  rowLang.style.display=(w.type==='image'||w.type==='bvg')?'none':'flex';
   sAlign.value=st.align||'left';
   sVAlign.value=st.valign||'top';
   sLH.value=st.line_height||'';
@@ -348,6 +352,7 @@ function updateCurrent(){
   else w.options={};
   const simple=(w.type==='date'||w.type==='text');
   const st={};
+  if(sLang.value!=='en') st.lang=sLang.value;
   if(sAlign.value!=='left') st.align=sAlign.value;
   if(sVAlign.value!=='top') st.valign=sVAlign.value;
   const lh=+sLH.value; if(lh>0) st.line_height=lh;
@@ -363,7 +368,7 @@ function updateCurrent(){
   drawWidgets(); showInspector();
 }
 ['change','input'].forEach(ev=>{
-  [wType,wCol,wRow,wCols,wRows,wFormat,wContent,iSource,iUrl,iContrast,iCalMode,bStop,bLine,bDir,bCount,sAlign,sVAlign,sLH,sWeight,sSize,sPad,sBorder,sInvert,sTitleGap].forEach(el=>el.addEventListener(ev, updateCurrent));
+  [wType,wCol,wRow,wCols,wRows,wFormat,wContent,iSource,iUrl,iContrast,iCalMode,bStop,bLine,bDir,bCount,sLang,sAlign,sVAlign,sLH,sWeight,sSize,sPad,sBorder,sInvert,sTitleGap].forEach(el=>el.addEventListener(ev, updateCurrent));
 });
 btnDelete.onclick=()=>{ layout.widgets=layout.widgets.filter(w=>w.id!==selected); selected=null;
   drawWidgets(); showInspector(); setStatus('Deleted'); };

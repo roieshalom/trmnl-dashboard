@@ -162,6 +162,59 @@ WMO = {
     95: "Thunderstorm", 96: "Thunderstorm", 99: "Thunderstorm + hail",
 }
 
+WMO_DE = {
+    0: "Klarer Himmel", 1: "Meist klar", 2: "Teils bewölkt", 3: "Bedeckt",
+    45: "Nebel", 48: "Reifnebel", 51: "Leichter Niesel", 53: "Niesel",
+    55: "Starker Niesel", 56: "Gefrierender Niesel", 57: "Gefrierender Niesel",
+    61: "Leichter Regen", 63: "Regen", 65: "Starker Regen", 66: "Gefrierender Regen",
+    67: "Gefrierender Regen", 71: "Leichter Schnee", 73: "Schnee", 75: "Starker Schnee",
+    77: "Schneegriesel", 80: "Regenschauer", 81: "Regenschauer", 82: "Heftige Schauer",
+    85: "Schneeschauer", 86: "Schneeschauer", 95: "Gewitter", 96: "Gewitter",
+    99: "Gewitter + Hagel",
+}
+
+# --- i18n -------------------------------------------------------------------
+import re as _re
+
+WD = {
+    "en": ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"],
+    "de": ["MONTAG", "DIENSTAG", "MITTWOCH", "DONNERSTAG", "FREITAG", "SAMSTAG", "SONNTAG"],
+}
+I18N = {
+    "WEATHER": {"en": "WEATHER", "de": "WETTER"},
+    "FORECAST": {"en": "FORECAST", "de": "VORHERSAGE"},
+    "High": {"en": "High", "de": "Hoch"}, "Low": {"en": "Low", "de": "Tief"},
+    "Rain": {"en": "Rain", "de": "Regen"},
+    "TODAY": {"en": "TODAY", "de": "HEUTE"},
+    "THISWEEK": {"en": "THIS WEEK", "de": "DIESE WOCHE"},
+    "JOKE": {"en": "JOKE OF THE DAY", "de": "WITZ DES TAGES"},
+    "no_today": {"en": "No events today", "de": "Keine Termine heute"},
+    "no_week": {"en": "No events this week", "de": "Keine Termine diese Woche"},
+    "cal_off": {"en": "Calendar not connected", "de": "Kalender nicht verbunden"},
+    "wx_na": {"en": "Weather unavailable", "de": "Wetter nicht verfügbar"},
+}
+_DE_NAMES = {
+    "Monday": "Montag", "Tuesday": "Dienstag", "Wednesday": "Mittwoch",
+    "Thursday": "Donnerstag", "Friday": "Freitag", "Saturday": "Samstag", "Sunday": "Sonntag",
+    "Mon": "Mo", "Tue": "Di", "Wed": "Mi", "Thu": "Do", "Fri": "Fr", "Sat": "Sa", "Sun": "So",
+    "January": "Januar", "February": "Februar", "March": "März", "April": "April",
+    "May": "Mai", "June": "Juni", "July": "Juli", "August": "August",
+    "September": "September", "October": "Oktober", "November": "November", "December": "Dezember",
+    "Jan": "Jan", "Feb": "Feb", "Mar": "Mär", "Apr": "Apr", "Jun": "Jun", "Jul": "Jul",
+    "Aug": "Aug", "Sep": "Sep", "Oct": "Okt", "Nov": "Nov", "Dec": "Dez",
+}
+
+
+def L(key, lang):
+    return I18N[key].get(lang, I18N[key]["en"])
+
+
+def fmt_date(now, fmt, lang):
+    s = now.strftime(fmt)
+    if lang == "de":
+        s = _re.sub(r"[A-Za-z]+", lambda m: _DE_NAMES.get(m.group(0), m.group(0)), s)
+    return s
+
 
 def get_weather(loc):
     import time
@@ -182,6 +235,7 @@ def get_weather(loc):
             rain = d["daily"]["precipitation_probability_max"][0]
             return {
                 "temp": round(d["current"]["temperature_2m"]),
+                "code": int(d["current"]["weather_code"]),
                 "desc": WMO.get(int(d["current"]["weather_code"]), "Unknown"),
                 "high": round(d["daily"]["temperature_2m_max"][0]),
                 "low": round(d["daily"]["temperature_2m_min"][0]),
@@ -222,7 +276,8 @@ def _simple(d, rect, txt, style, default_weight):
 
 
 def draw_date(d, rect, opts, ctx, style):
-    txt = ctx["now"].strftime(opts.get("format", "%a %d.%m.%Y")).upper()
+    txt = fmt_date(ctx["now"], opts.get("format", "%a %d.%m.%Y"),
+                   style.get("lang", "en")).upper()
     _simple(d, rect, txt, style, "bold")
 
 
@@ -265,11 +320,36 @@ KID_PUNS = [
     "Why did the picture go to jail? It was framed!",
 ]
 
+KID_PUNS_DE = [
+    "Was ist grün und klopft an der Tür? Ein Klopfsalat!",
+    "Was ist gelb und kann nicht schwimmen? Ein Bagger!",
+    "Was ist ein Keks unter einem Baum? Ein schattiges Plätzchen!",
+    "Was sagt ein Mathebuch zum anderen? „Ich habe so viele Probleme!“",
+    "Was ist weiß und stört beim Frühstück? Eine Lawine!",
+    "Warum hat der Marienkäfer immer gute Laune? Weil er die Punkte schon hat!",
+    "Was macht ein Clown im Büro? Faxen!",
+    "Warum können Geister so schlecht lügen? Weil man durch sie hindurchschaut!",
+    "Was ist rot und schlecht für die Zähne? Ein Ziegelstein!",
+    "Was macht ein Pirat am Computer? Er drückt die Enter-Taste!",
+    "Was sitzt auf dem Baum und ruft „Aha“? Ein Uhu mit Sprachfehler!",
+    "Was sagt die Null zur Acht? „Schöner Gürtel!“",
+    "Warum geht die Sonne jeden Abend unter? Weil sie müde ist!",
+    "Was ist braun und sitzt im Wald? Ein Igel beim Picknick!",
+    "Was ist rund, gelb und lacht den ganzen Tag? Ein Smiley!",
+    "Was ist orange und klingt wie ein Papagei? Eine Karotte!",
+    "Was ruft ein Keks, wenn er hinfällt? „Oh, Krümel!“",
+    "Welcher Fisch kann am besten rechnen? Ein Vier-Flosser!",
+    "Was ist grün und läuft durch den Garten? Ein Rennsalat!",
+    "Was ist blau und steht am Straßenrand? Eine Frostbeule!",
+]
+
 
 def draw_daily_pun(d, rect, opts, ctx, style):
     x, y, w, h = rect
     doy = ctx["now"].timetuple().tm_yday
-    pun = KID_PUNS[doy % len(KID_PUNS)]
+    lang = style.get("lang", "en")
+    puns = KID_PUNS_DE if lang == "de" else KID_PUNS
+    pun = puns[doy % len(puns)]
     align = style.get("align", "left")
     weight = style.get("weight", "regular")
 
@@ -278,7 +358,7 @@ def draw_daily_pun(d, rect, opts, ctx, style):
 
     top = y
     if opts.get("show_title", True) and h > 54:
-        hdr = opts.get("title", "JOKE OF THE DAY")
+        hdr = opts.get("title", L("JOKE", lang))
         hf = fit_font(d, hdr, w, h * 0.16, "bold", start=max(12, int(h * 0.15)))
         draw_line(d, hdr, x, y, w, hf, align)
         top = y + text_wh(d, hdr, hf)[1] + int(style.get("title_gap", max(18, int(h * 0.07))))
@@ -361,7 +441,7 @@ def get_calendar(now):
         return None, "Calendar unavailable"
 
 
-def _draw_cal_week(d, x, y, w, h, events, today):
+def _draw_cal_week(d, x, y, w, h, events, today, lang="en"):
     """Weekly view: German weekday headers, events below, past days struck."""
     from collections import defaultdict
     by_day = defaultdict(list)
@@ -378,15 +458,15 @@ def _draw_cal_week(d, x, y, w, h, events, today):
         if not evs:
             continue
         struck = day < today
-        rows.append(("day", WEEKDAY_DE[i], False))  # never strike the weekday
+        rows.append(("day", WD[lang][i], False))  # never strike the weekday
         for e in evs:
             rows.append(("event", e["title"], struck))
         rows.append(("sep", "", False))
     if rows and rows[-1][0] == "sep":
         rows.pop()
     if not rows:
-        f = fit_font(d, "No events this week", w, h * 0.3, "regular", start=h * 0.2)
-        draw_line(d, "No events this week", x, y, w, f, "left")
+        f = fit_font(d, L("no_week", lang), w, h * 0.3, "regular", start=h * 0.2)
+        draw_line(d, L("no_week", lang), x, y, w, f, "left")
         return
 
     line_h = h / len(rows)
@@ -425,6 +505,7 @@ def _draw_cal_week(d, x, y, w, h, events, today):
 def draw_calendar(d, rect, opts, ctx, style):
     x, y, w, h = rect
     mode = opts.get("mode", "today")
+    lang = style.get("lang", "en")
     align = style.get("align", "left")
     valign = style.get("valign", "top")
     lh_mult = float(style.get("line_height", 1.25))
@@ -433,7 +514,7 @@ def draw_calendar(d, rect, opts, ctx, style):
 
     top = y
     if opts.get("show_title", True) and h > 50:
-        hdr = opts.get("title", "DIESE WOCHE" if mode == "week" else "TODAY")
+        hdr = opts.get("title", L("THISWEEK", lang) if mode == "week" else L("TODAY", lang))
         hf = fit_font(d, hdr, w, h * 0.16, "bold", start=max(12, int(h * 0.15)))
         draw_line(d, hdr, x, y, w, hf, align)
         top = y + text_wh(d, hdr, hf)[1] + int(style.get("title_gap", max(16, int(h * 0.06))))
@@ -445,14 +526,14 @@ def draw_calendar(d, rect, opts, ctx, style):
         return
 
     if mode == "week":
-        _draw_cal_week(d, x, top, w, avail, events or [], today)
+        _draw_cal_week(d, x, top, w, avail, events or [], today, lang)
         return
 
     evs = sorted([e for e in (events or []) if e["date"] == today],
                  key=lambda e: (e["time"] or ""))
     if not evs:
-        f = fit_font(d, "No events today", w, min(avail, h * 0.3), "regular", start=h * 0.22)
-        draw_line(d, "No events today", x, top, w, f, align)
+        f = fit_font(d, L("no_today", lang), w, min(avail, h * 0.3), "regular", start=h * 0.22)
+        draw_line(d, L("no_today", lang), x, top, w, f, align)
         return
     lines = [(f"{e['time']}  {e['title']}" if e["time"] else f"• {e['title']}")
              for e in evs[:int(opts.get("max", 6))]]
@@ -557,42 +638,47 @@ def draw_bvg(d, rect, opts, ctx, style):
 def draw_weather_now(d, rect, opts, ctx, style):
     x, y, w, h = rect
     align = style.get("align", "left")
+    lang = style.get("lang", "en")
     wx = ctx["weather"]
-    hdr = f"WEATHER · {ctx['loc']['label']}"
+    hdr = f"{L('WEATHER', lang)} · {ctx['loc']['label']}"
     hf = fit_font(d, hdr, w, h * 0.2, "bold", start=h * 0.18)
     _, hh = text_wh(d, hdr, hf)
     draw_line(d, hdr, x, y, w, hf, align)
     top = y + hh + max(6, int(h * 0.04))
 
     if not wx:
-        f = fit_font(d, "Weather unavailable", w, h * 0.3, "regular", start=h * 0.2)
-        draw_line(d, "Weather unavailable", x, top, w, f, align)
+        f = fit_font(d, L("wx_na", lang), w, h * 0.3, "regular", start=h * 0.2)
+        draw_line(d, L("wx_na", lang), x, top, w, f, align)
         return
 
+    desc = (WMO_DE if lang == "de" else WMO).get(wx.get("code"), wx.get("desc", ""))
     body_h = (y + h) - top
     temp = f"{wx['temp']}°"
     tf = fit_font(d, temp, w, body_h * 0.58, "bold", start=body_h * 0.58)
     draw_line(d, temp, x, top, w, tf, align)
-    df = fit_font(d, wx["desc"], w, body_h * 0.28, "regular", start=body_h * 0.28)
-    draw_line(d, wx["desc"], x, top + int(body_h * 0.66), w, df, align)
+    df = fit_font(d, desc, w, body_h * 0.28, "regular", start=body_h * 0.28)
+    draw_line(d, desc, x, top + int(body_h * 0.66), w, df, align)
 
 
 def draw_weather_forecast(d, rect, opts, ctx, style):
     x, y, w, h = rect
     align = style.get("align", "left")
+    lang = style.get("lang", "en")
     wx = ctx["weather"]
-    hf = fit_font(d, "FORECAST", w, h * 0.2, "bold", start=h * 0.18)
-    _, hh = text_wh(d, "FORECAST", hf)
-    draw_line(d, "FORECAST", x, y, w, hf, align)
+    fhdr = L("FORECAST", lang)
+    hf = fit_font(d, fhdr, w, h * 0.2, "bold", start=h * 0.18)
+    _, hh = text_wh(d, fhdr, hf)
+    draw_line(d, fhdr, x, y, w, hf, align)
     top = y + hh + max(6, int(h * 0.04))
 
     if not wx:
-        f = fit_font(d, "Unavailable", w, h * 0.3, "regular", start=h * 0.2)
-        draw_line(d, "Unavailable", x, top, w, f, align)
+        f = fit_font(d, L("wx_na", lang), w, h * 0.3, "regular", start=h * 0.2)
+        draw_line(d, L("wx_na", lang), x, top, w, f, align)
         return
 
     rain = "--" if wx["rain"] is None else f"{wx['rain']}%"
-    lines = [f"High  {wx['high']}°", f"Low   {wx['low']}°", f"Rain  {rain}"]
+    lines = [f"{L('High', lang)}  {wx['high']}°", f"{L('Low', lang)}  {wx['low']}°",
+             f"{L('Rain', lang)}  {rain}"]
     avail = (y + h) - top
     line_h = avail / len(lines)
     lf = None
