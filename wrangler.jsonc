@@ -1,17 +1,27 @@
 {
-  // Cloudflare Worker that serves ONLY static files (no server code).
+  // Cloudflare Worker that serves the static dashboard files, plus a tiny
+  // bit of server code (worker.js) that makes /api/display refresh on the
+  // round :00 / :30 instead of drifting.
   // `wrangler deploy` uploads everything in ./public and serves it at
   // https://trmnl-dashboard.roiesh.workers.dev
   //
   // "name" must match your .workers.dev subdomain's project name.
   "name": "trmnl-dashboard",
   "compatibility_date": "2026-11-01",
+  "main": "worker.js",
 
   // Serve the generated dashboard as static assets.
   // Files map to URLs by path: public/api/display -> /api/display,
   // public/images/trmnl-*.png -> /images/trmnl-*.png, etc.
   // The public/_headers file controls Content-Type and caching.
+  //
+  // `binding` lets worker.js read the static files (env.ASSETS).
+  // `run_worker_first` makes the Worker handle /api/display before the
+  // static file is served, so it can rewrite refresh_rate; every other
+  // path still goes straight to the static asset.
   "assets": {
-    "directory": "./public"
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/display"]
   }
 }
