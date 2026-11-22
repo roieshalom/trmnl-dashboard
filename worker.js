@@ -23,6 +23,18 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
+    // Rebuild trigger for an external scheduler (e.g. cron-job.org), since
+    // both GitHub's and Cloudflare's own crons proved unreliable here.
+    // The caller must send the shared key in the "x-cron-key" header; the
+    // key itself lives in the CRON_KEY secret, never in this file.
+    if (url.pathname === "/__rebuild") {
+      if (!env.CRON_KEY || request.headers.get("x-cron-key") !== env.CRON_KEY) {
+        return new Response("forbidden\n", { status: 403 });
+      }
+      await triggerRebuild(env);
+      return new Response("rebuild triggered\n", { status: 200 });
+    }
+
     if (url.pathname === "/api/display") {
       // Pull the generated JSON from the static assets.
       const assetRes = await env.ASSETS.fetch(

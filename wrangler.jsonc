@@ -23,17 +23,11 @@
     "directory": "./public",
     "binding": "ASSETS",
     "run_worker_first": ["/api/display"]
-  },
-
-  // Reliable regeneration: Cloudflare fires the Worker's scheduled() handler,
-  // which tells the GitHub Action to rebuild the dashboard. This replaces
-  // GitHub's own (unreliable) cron.
-  //
-  // It fires at :27 and :57 — three minutes BEFORE the device wakes on the
-  // :30 / :00 grid — so the freshly rendered image (and up-to-date bus times)
-  // is already deployed by the time the device fetches it. Firing exactly on
-  // the boundary raced the device and served it the previous cycle's image.
-  "triggers": {
-    "crons": ["27,57 * * * *"]
   }
+
+  // Regeneration is triggered by an EXTERNAL scheduler (e.g. cron-job.org)
+  // that calls GET /__rebuild on this Worker at :27 and :57 — a few minutes
+  // before the device wakes on the :30 / :00 grid. Cloudflare's own cron
+  // trigger was tried here but fired unreliably (missed most slots), so it
+  // was removed. The Worker's scheduled() handler stays in place but dormant.
 }
