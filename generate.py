@@ -188,6 +188,7 @@ I18N = {
     "TODAY": {"en": "TODAY", "de": "HEUTE"},
     "THISWEEK": {"en": "THIS WEEK", "de": "DIESE WOCHE"},
     "JOKE": {"en": "JOKE OF THE DAY", "de": "WITZ DES TAGES"},
+    "QUOTE": {"en": "QUOTE OF THE DAY", "de": "SPRICHWORT"},
     "no_today": {"en": "No events today", "de": "Keine Termine heute"},
     "no_week": {"en": "No events this week", "de": "Keine Termine diese Woche"},
     "cal_off": {"en": "Calendar not connected", "de": "Kalender nicht verbunden"},
@@ -365,6 +366,60 @@ def draw_daily_pun(d, rect, opts, ctx, style):
 
     avail = (y + h) - top
     f, lines, lh = fit_wrapped(d, pun, w, avail, weight, start=avail, lh_mult=lh_mult)
+    draw_block(d, lines, x, top, w, avail, f, lh, align, valign)
+
+
+# Daily German proverb (Sprichwort). The text lives in quotes.json next to this
+# file -- hand-screened to be kid-appropriate -- so you can edit the list without
+# touching code. One is shown per day, chosen by day-of-year, so it rotates on
+# its own and needs no network.
+_QUOTES_CACHE = None
+
+
+def _load_quotes():
+    global _QUOTES_CACHE
+    if _QUOTES_CACHE is None:
+        try:
+            with open(os.path.join(HERE, "quotes.json"), encoding="utf-8") as fh:
+                data = json.load(fh)
+            _QUOTES_CACHE = {
+                "quotes": [q for q in data.get("quotes", []) if str(q).strip()],
+                "label": data.get("label"),
+            }
+        except Exception as exc:
+            print(f"quotes.json not loaded ({exc})")
+            _QUOTES_CACHE = {"quotes": [], "label": None}
+    return _QUOTES_CACHE
+
+
+def draw_quote(d, rect, opts, ctx, style):
+    x, y, w, h = rect
+    data = _load_quotes()
+    quotes = data["quotes"]
+    lang = style.get("lang", "en")
+    align = style.get("align", "left")
+    weight = style.get("weight", "regular")
+    valign = style.get("valign", "top")
+    lh_mult = float(style.get("line_height", 1.1))
+
+    if not quotes:
+        msg = "quotes.json fehlt" if lang == "de" else "quotes.json missing"
+        f = fit_font(d, msg, w, h * 0.3, "regular", start=h * 0.2)
+        draw_line(d, msg, x, y, w, f, align)
+        return
+
+    doy = ctx["now"].timetuple().tm_yday
+    quote = quotes[doy % len(quotes)]
+
+    top = y
+    if opts.get("show_title", True) and h > 54:
+        hdr = (opts.get("title") or data.get("label") or L("QUOTE", lang)).upper()
+        hf = fit_font(d, hdr, w, h * 0.16, "bold", start=max(12, int(h * 0.15)))
+        draw_line(d, hdr, x, y, w, hf, align)
+        top = y + text_wh(d, hdr, hf)[1] + int(style.get("title_gap", max(14, int(h * 0.06))))
+
+    avail = (y + h) - top
+    f, lines, lh = fit_wrapped(d, quote, w, avail, weight, start=avail, lh_mult=lh_mult)
     draw_block(d, lines, x, top, w, avail, f, lh, align, valign)
 
 
@@ -738,6 +793,7 @@ WIDGETS = {
     "weather_forecast": draw_weather_forecast,
     "text": draw_text,
     "daily_pun": draw_daily_pun,
+    "quote": draw_quote,
     "image": draw_image,
     "calendar": draw_calendar,
     "bvg": draw_bvg,

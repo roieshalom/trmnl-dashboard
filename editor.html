@@ -88,6 +88,7 @@
             <option value="weather_forecast">Forecast (hi/lo/rain)</option>
             <option value="text">Text</option>
             <option value="daily_pun">Daily joke (EN)</option>
+            <option value="quote">Quote of the day (DE)</option>
             <option value="image">Image (daily)</option>
             <option value="calendar">Calendar (today)</option>
             <option value="bvg">BVG departures</option>
@@ -190,7 +191,7 @@ function drawGrid(){
     l.style.cssText=`left:0;top:${r*ch}px;width:${STAGE_W}px;height:1px`; stage.appendChild(l); }
 }
 
-const TYPE_LABEL = {date:'Date', weather_now:'Weather', weather_forecast:'Forecast', text:'Text', daily_pun:'Pun', image:'Image', calendar:'Calendar', bvg:'BVG'};
+const TYPE_LABEL = {date:'Date', weather_now:'Weather', weather_forecast:'Forecast', text:'Text', daily_pun:'Pun', quote:'Quote', image:'Image', calendar:'Calendar', bvg:'BVG'};
 
 // Live data so the wireframe shows real values (not just labels).
 let wx = null;
@@ -230,6 +231,7 @@ function widgetText(w){
   if(w.type==='weather_now') return wx ? `${wx.temp}°  ${wx.desc}` : 'Weather…';
   if(w.type==='weather_forecast') return wx ? `${wx.high}°-${wx.low}°   🌧 ${wx.rain==null?'--':wx.rain+'%'}` : 'Forecast…';
   if(w.type==='daily_pun') return 'Joke of the day (flip to preview)';
+  if(w.type==='quote') return 'Sprichwort des Tages (flip to preview)';
   if(w.type==='image') return ((w.options&&w.options.source)==='url'?'Custom image':'Daily photo')+' (flip to preview)';
   if(w.type==='calendar') return "Today's events (flip to preview)";
   if(w.type==='bvg') return ((w.options&&w.options.line)||'BVG')+' departures (flip to preview)';

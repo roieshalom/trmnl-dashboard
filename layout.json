@@ -72,16 +72,16 @@
     },
     {
       "id": "wqv72b",
-      "type": "image",
+      "type": "quote",
       "col": 4,
       "row": 4,
       "cols": 4,
       "rows": 2,
-      "options": {
-        "source": "picsum",
-        "contrast": true
-      },
+      "options": {},
       "style": {
+        "lang": "de",
+        "align": "center",
+        "valign": "middle",
         "border": false
       }
     },
