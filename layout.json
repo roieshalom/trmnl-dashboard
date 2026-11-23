@@ -73,23 +73,24 @@
     {
       "id": "wqv72b",
       "type": "quote",
-      "col": 4,
-      "row": 4,
+      "col": 0,
+      "row": 3,
       "cols": 4,
-      "rows": 2,
+      "rows": 3,
       "options": {},
       "style": {
         "lang": "de",
         "align": "center",
         "valign": "middle",
-        "border": false
+        "border": false,
+        "invert": true
       }
     },
     {
       "id": "wha0te",
       "type": "bvg",
-      "col": 0,
-      "row": 3,
+      "col": 4,
+      "row": 5,
       "cols": 4,
       "rows": 1,
       "options": {
@@ -102,7 +103,7 @@
     {
       "id": "wk3jbm",
       "type": "bvg",
-      "col": 0,
+      "col": 4,
       "row": 4,
       "cols": 4,
       "rows": 1,
@@ -110,20 +111,6 @@
         "stop": "Otto-Suhr-Alle/Leibnitzstrasse",
         "line": "M45",
         "direction": "Schloss charlottenburg",
-        "count": 5
-      }
-    },
-    {
-      "id": "w3i33z",
-      "type": "bvg",
-      "col": 0,
-      "row": 5,
-      "cols": 4,
-      "rows": 1,
-      "options": {
-        "stop": "Richard Wagner Platz",
-        "line": "U7",
-        "direction": "wilmersdorferstrasse",
         "count": 5
       }
     }

@@ -141,7 +141,10 @@
     <div class="panel">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
         <h2 style="margin:0;">Layout (800 × 480)</h2>
-        <button id="btnFlip">Show preview&nbsp;⟳</button>
+        <div style="display:flex; gap:8px;">
+          <button id="btnShuffle" title="Preview a different quote">🔀 Another quote</button>
+          <button id="btnFlip">Show preview&nbsp;⟳</button>
+        </div>
       </div>
       <div class="flip"><div class="flip-inner" id="flipInner">
         <div class="face front"><div id="stage"><div id="marquee"></div></div></div>
@@ -396,16 +399,17 @@ async function post(path){
 btnSave.onclick=async()=>{ try{ setStatus('Saving…'); await post('/save'); setStatus('Saved layout.json'); }
   catch(e){ setStatus('Save failed: '+e.message, true); } };
 let flipped=false;
-async function showPreview(){
-  try{ setStatus('Rendering…'); btnFlip.disabled=true; await post('/preview');
+async function showPreview(previewPath){
+  try{ setStatus('Rendering…'); btnFlip.disabled=true; btnShuffle.disabled=true; await post(previewPath||'/preview');
     const img=document.getElementById('preview');
     await new Promise(res=>{ img.onload=res; img.onerror=res; img.src='/preview.png?t='+Date.now(); });
     flipped=true; flipInner.classList.add('flipped'); btnFlip.innerHTML='Show editor&nbsp;⟳';
     document.getElementById('faceHint').textContent='Showing the live render — flip back to keep editing.';
     setStatus('Preview updated');
   }catch(e){ setStatus('Preview failed: '+e.message, true); }
-  finally{ btnFlip.disabled=false; }
+  finally{ btnFlip.disabled=false; btnShuffle.disabled=false; }
 }
+btnShuffle.onclick=()=> showPreview('/preview?shuffle=1');
 function showEditor(){ flipped=false; flipInner.classList.remove('flipped'); btnFlip.innerHTML='Show preview&nbsp;⟳';
   document.getElementById('faceHint').textContent='Drag across empty cells to create a widget. Click a widget to edit it.'; }
 btnFlip.onclick=()=> flipped ? showEditor() : showPreview();

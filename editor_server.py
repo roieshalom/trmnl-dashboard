@@ -15,10 +15,12 @@ install. Serves on localhost only; nothing is exposed to the internet.
 
 import json
 import os
+import random
 import subprocess
 import sys
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
 
 HERE        = os.path.dirname(os.path.abspath(__file__))
 LAYOUT_PATH = os.path.join(HERE, "layout.json")
@@ -32,10 +34,13 @@ def _git(*args):
     return r.returncode, (r.stdout + r.stderr).strip()
 
 
-def _render():
+def _render(extra_env=None):
     """Run generate.py; return (ok, message)."""
+    env = dict(os.environ)
+    if extra_env:
+        env.update(extra_env)
     r = subprocess.run([sys.executable, "generate.py"], cwd=HERE,
-                       capture_output=True, text=True)
+                       capture_output=True, text=True, env=env)
     return r.returncode == 0, (r.stdout + r.stderr).strip()
 
 
@@ -83,7 +88,11 @@ class Handler(BaseHTTPRequestHandler):
                 layout = self._read_json()
                 with open(LAYOUT_PATH, "w") as fh:
                     json.dump(layout, fh, indent=2)
-                ok, msg = _render()
+                qs = parse_qs(urlparse(self.path).query)
+                extra = {}
+                if qs.get("shuffle"):           # the "Another quote" button
+                    extra["QUOTE_PICK"] = str(random.randrange(1, 100_000))
+                ok, msg = _render(extra)
                 if not ok:
                     return self._send(500, json.dumps({"error": msg[-1200:]}))
                 return self._send(200, json.dumps({"ok": True}))

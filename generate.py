@@ -408,19 +408,18 @@ def draw_quote(d, rect, opts, ctx, style):
         draw_line(d, msg, x, y, w, f, align)
         return
 
-    doy = ctx["now"].timetuple().tm_yday
-    quote = quotes[doy % len(quotes)]
+    # Which proverb: normally one per day (by day-of-year). The editor's
+    # "Another quote" button sets QUOTE_PICK to preview a different one; the
+    # live device never sets it, so it keeps rotating once a day.
+    pick = os.environ.get("QUOTE_PICK", "").strip()
+    try:
+        idx = int(pick) % len(quotes) if pick else ctx["now"].timetuple().tm_yday % len(quotes)
+    except ValueError:
+        idx = ctx["now"].timetuple().tm_yday % len(quotes)
+    quote = f"„{quotes[idx]}“"          # wrap in German quote marks „ "
 
-    top = y
-    if opts.get("show_title", True) and h > 54:
-        hdr = (opts.get("title") or data.get("label") or L("QUOTE", lang)).upper()
-        hf = fit_font(d, hdr, w, h * 0.16, "bold", start=max(12, int(h * 0.15)))
-        draw_line(d, hdr, x, y, w, hf, align)
-        top = y + text_wh(d, hdr, hf)[1] + int(style.get("title_gap", max(14, int(h * 0.06))))
-
-    avail = (y + h) - top
-    f, lines, lh = fit_wrapped(d, quote, w, avail, weight, start=avail, lh_mult=lh_mult)
-    draw_block(d, lines, x, top, w, avail, f, lh, align, valign)
+    f, lines, lh = fit_wrapped(d, quote, w, h, weight, start=h, lh_mult=lh_mult)
+    draw_block(d, lines, x, y, w, h, f, lh, align, valign if valign != "top" else "middle")
 
 
 def draw_image(d, rect, opts, ctx, style):
