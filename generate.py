@@ -418,8 +418,28 @@ def draw_quote(d, rect, opts, ctx, style):
         idx = ctx["now"].timetuple().tm_yday % len(quotes)
     quote = f"„{quotes[idx]}“"          # wrap in German quote marks „ "
 
-    f, lines, lh = fit_wrapped(d, quote, w, h, weight, start=h, lh_mult=lh_mult)
-    draw_block(d, lines, x, y, w, h, f, lh, align, valign if valign != "top" else "middle")
+    # Title above the motto, in a smaller font than the motto itself.
+    title = opts.get("title") or ("Motto des Tages" if lang == "de" else "Motto of the day")
+    show_title = opts.get("show_title", True) and h > 70
+    title_h = max(14, int(h * 0.16)) if show_title else 0
+    gap = max(6, int(h * 0.05)) if show_title else 0
+
+    avail = h - title_h - gap
+    mf, lines, lh = fit_wrapped(d, quote, w, avail, weight, start=avail, lh_mult=lh_mult)
+
+    top = y
+    if show_title:
+        # Title fits its strip, but never bigger than ~65% of the motto font,
+        # so the motto always stays the largest thing in the tile.
+        tf = fit_font(d, title, w, title_h, "bold", start=title_h)
+        cap = max(10, int(mf.size * 0.65))
+        if tf.size > cap:
+            tf = load_font("bold", cap)
+        draw_line(d, title, x, y, w, tf, align)
+        top = y + text_wh(d, title, tf)[1] + gap
+
+    draw_block(d, lines, x, top, w, (y + h) - top, mf, lh, align,
+               valign if valign != "top" else "middle")
 
 
 def draw_image(d, rect, opts, ctx, style):
