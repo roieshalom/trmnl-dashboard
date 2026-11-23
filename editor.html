@@ -88,7 +88,7 @@
             <option value="weather_forecast">Forecast (hi/lo/rain)</option>
             <option value="text">Text</option>
             <option value="daily_pun">Daily joke (EN)</option>
-            <option value="quote">Quote of the day (DE)</option>
+            <option value="quote">Motto of the day (DE)</option>
             <option value="image">Image (daily)</option>
             <option value="calendar">Calendar (today)</option>
             <option value="bvg">BVG departures</option>
@@ -142,7 +142,7 @@
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
         <h2 style="margin:0;">Layout (800 × 480)</h2>
         <div style="display:flex; gap:8px;">
-          <button id="btnShuffle" title="Preview a different quote">🔀 Another quote</button>
+          <button id="btnShuffle" title="Preview a different motto">🔀 Another motto</button>
           <button id="btnFlip">Show preview&nbsp;⟳</button>
         </div>
       </div>
@@ -194,7 +194,7 @@ function drawGrid(){
     l.style.cssText=`left:0;top:${r*ch}px;width:${STAGE_W}px;height:1px`; stage.appendChild(l); }
 }
 
-const TYPE_LABEL = {date:'Date', weather_now:'Weather', weather_forecast:'Forecast', text:'Text', daily_pun:'Pun', quote:'Quote', image:'Image', calendar:'Calendar', bvg:'BVG'};
+const TYPE_LABEL = {date:'Date', weather_now:'Weather', weather_forecast:'Forecast', text:'Text', daily_pun:'Pun', quote:'Motto', image:'Image', calendar:'Calendar', bvg:'BVG'};
 
 // Live data so the wireframe shows real values (not just labels).
 let wx = null;
@@ -234,7 +234,7 @@ function widgetText(w){
   if(w.type==='weather_now') return wx ? `${wx.temp}°  ${wx.desc}` : 'Weather…';
   if(w.type==='weather_forecast') return wx ? `${wx.high}°-${wx.low}°   🌧 ${wx.rain==null?'--':wx.rain+'%'}` : 'Forecast…';
   if(w.type==='daily_pun') return 'Joke of the day (flip to preview)';
-  if(w.type==='quote') return 'Sprichwort des Tages (flip to preview)';
+  if(w.type==='quote') return 'Motto des Tages (flip to preview)';
   if(w.type==='image') return ((w.options&&w.options.source)==='url'?'Custom image':'Daily photo')+' (flip to preview)';
   if(w.type==='calendar') return "Today's events (flip to preview)";
   if(w.type==='bvg') return ((w.options&&w.options.line)||'BVG')+' departures (flip to preview)';
