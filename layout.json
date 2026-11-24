@@ -87,32 +87,13 @@
       }
     },
     {
-      "id": "wha0te",
-      "type": "bvg",
-      "col": 4,
-      "row": 5,
-      "cols": 4,
-      "rows": 1,
-      "options": {
-        "stop": "Otto-Suhr-Allee/Leibnizstr.",
-        "line": "101",
-        "direction": "Mommsentrasse",
-        "count": 5
-      }
-    },
-    {
-      "id": "wk3jbm",
-      "type": "bvg",
+      "id": "wedmir",
+      "type": "daily_pun",
       "col": 4,
       "row": 4,
       "cols": 4,
-      "rows": 1,
-      "options": {
-        "stop": "Otto-Suhr-Alle/Leibnitzstrasse",
-        "line": "M45",
-        "direction": "Schloss charlottenburg",
-        "count": 5
-      }
+      "rows": 2,
+      "options": {}
     }
   ]
 }
