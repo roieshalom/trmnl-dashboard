@@ -15,6 +15,7 @@ import glob
 import hashlib
 import io
 import json
+import math
 import os
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -442,6 +443,104 @@ def draw_quote(d, rect, opts, ctx, style):
                valign if valign != "top" else "middle")
 
 
+# --- Moon phase -------------------------------------------------------------
+# Computed locally, no network: a short HTML page is all mondphase.info/api
+# serves, and the moon's phase is exact astronomy. Reference new moon
+# 2000-01-06 18:14 UTC; synodic month 29.530588853 days. Accurate to a few
+# hours, which is plenty for a once-a-day e-ink tile, and it can never break
+# because a website changed.
+SYNODIC = 29.530588853
+_NEW_MOON_REF = datetime(2000, 1, 6, 18, 14, tzinfo=ZoneInfo("UTC"))
+
+MOON_NAMES = {
+    "en": ["New Moon", "Waxing Crescent", "First Quarter", "Waxing Gibbous",
+           "Full Moon", "Waning Gibbous", "Last Quarter", "Waning Crescent"],
+    "de": ["Neumond", "Zunehmende Sichel", "Erstes Viertel", "Zunehmender Mond",
+           "Vollmond", "Abnehmender Mond", "Letztes Viertel", "Abnehmende Sichel"],
+}
+MOON_TREND = {
+    "en": {"wax": "Waxing", "wane": "Waning"},
+    "de": {"wax": "Zunehmend", "wane": "Abnehmend"},   # filling / emptying
+}
+
+
+def moon_info(now):
+    """Return (frac, illum, waxing, idx). frac runs 0 (new) -> 0.5 (full) -> 1."""
+    days = (now.astimezone(ZoneInfo("UTC")) - _NEW_MOON_REF).total_seconds() / 86400.0
+    frac = (days % SYNODIC) / SYNODIC
+    illum = 0.5 * (1 - math.cos(2 * math.pi * frac))       # lit fraction 0..1
+    waxing = frac < 0.5
+    idx = int(frac * 8 + 0.5) % 8                           # 0..7 phase bucket
+    return frac, illum, waxing, idx
+
+
+def draw_moon_disk(img, cx, cy, r, frac):
+    """Moon disk centred at (cx,cy), radius r: the lit part filled black (so a
+    full moon is a solid disk, a crescent a thin sliver, a new moon an empty
+    ring), the rest left white, the whole disk outlined. frac: 0 new .. 0.5
+    full .. 1 new. The terminator is the half-ellipse x = ±xc·cos(2π·frac)."""
+    d = ImageDraw.Draw(img)
+    cos = math.cos(2 * math.pi * frac)
+    for dy in range(-r, r + 1):
+        xc = int(round(math.sqrt(max(0.0, r * r - dy * dy))))
+        if xc <= 0:
+            continue
+        if frac < 0.5:                       # waxing: lit on the right
+            xt = int(round(xc * cos))
+            x0, x1 = xt, xc                  # lit spans terminator -> right limb
+        else:                                # waning: lit on the left
+            xt = int(round(-xc * cos))
+            x0, x1 = -xc, xt                 # lit spans left limb -> terminator
+        if x1 >= x0:
+            d.line([(cx + x0, cy + dy), (cx + x1, cy + dy)], fill=0)
+    d.ellipse([cx - r, cy - r, cx + r, cy + r], outline=0, width=2)
+
+
+def _moon_text(d, x, y, w, h, name, sub, align, valign):
+    nf = fit_font(d, name, w, h * 0.52, "bold", start=h * 0.52)
+    sf = fit_font(d, sub, w, h * 0.3, "regular", start=h * 0.3)
+    nh = text_wh(d, name, nf)[1]
+    sh = text_wh(d, sub, sf)[1]
+    gap = max(3, int(h * 0.08))
+    total = nh + gap + sh
+    if valign == "middle":
+        cy = y + max(0, (h - total) // 2)
+    elif valign == "bottom":
+        cy = y + max(0, h - total)
+    else:
+        cy = y
+    draw_line(d, name, x, cy, w, nf, align)
+    draw_line(d, sub, x, cy + nh + gap, w, sf, align)
+
+
+def draw_moon(d, rect, opts, ctx, style):
+    x, y, w, h = rect
+    img = ctx["img"]
+    lang = style.get("lang", "en")
+    frac, illum, waxing, idx = moon_info(ctx["now"])
+    name = MOON_NAMES.get(lang, MOON_NAMES["en"])[idx]
+    trend = MOON_TREND.get(lang, MOON_TREND["en"])["wax" if waxing else "wane"]
+    sub = f"{trend} · {round(illum * 100)}%"      # filling/emptying + lit %
+
+    wide = w >= h * 1.25
+    if wide:
+        r = max(8, min(h // 2 - 6, int(w * 0.22)))
+        cx = x + r + 4
+        cy = y + h // 2
+        draw_moon_disk(img, cx, cy, r, frac)
+        tx = x + 2 * r + 16
+        align = style.get("align", "left")
+        _moon_text(d, tx, y, (x + w) - tx, h, name, sub, align, "middle")
+    else:
+        r = max(8, min(w // 2 - 6, int(h * 0.28)))
+        cx = x + w // 2
+        cy = y + r + 6
+        draw_moon_disk(img, cx, cy, r, frac)
+        ty = y + 2 * r + 12
+        align = style.get("align", "center")
+        _moon_text(d, x, ty, w, (y + h) - ty, name, sub, align, "top")
+
+
 def draw_image(d, rect, opts, ctx, style):
     """Fetch an image, dither it to crisp 1-bit, and fit it to the box."""
     x, y, w, h = rect
@@ -813,6 +912,7 @@ WIDGETS = {
     "text": draw_text,
     "daily_pun": draw_daily_pun,
     "quote": draw_quote,
+    "moon": draw_moon,
     "image": draw_image,
     "calendar": draw_calendar,
     "bvg": draw_bvg,
