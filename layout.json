@@ -25,8 +25,7 @@
       "rows": 1,
       "options": {},
       "style": {
-        "border": false,
-        "invert": true
+        "border": false
       }
     },
     {
@@ -38,7 +37,7 @@
       "rows": 2,
       "options": {},
       "style": {
-        "border": true
+        "border": false
       }
     },
     {
@@ -51,16 +50,16 @@
       "options": {},
       "style": {
         "valign": "middle",
-        "border": true
+        "border": false
       }
     },
     {
       "id": "wvsjci",
       "type": "calendar",
       "col": 4,
-      "row": 3,
+      "row": 0,
       "cols": 4,
-      "rows": 3,
+      "rows": 2,
       "options": {
         "mode": "week"
       },
@@ -74,8 +73,8 @@
     {
       "id": "wqv72b",
       "type": "quote",
-      "col": 4,
-      "row": 0,
+      "col": 0,
+      "row": 3,
       "cols": 4,
       "rows": 3,
       "options": {},
@@ -83,19 +82,36 @@
         "lang": "de",
         "align": "center",
         "valign": "middle",
-        "border": false
+        "border": false,
+        "invert": true
       }
     },
     {
-      "id": "w1v1ix",
-      "type": "daily_pun",
-      "col": 0,
-      "row": 3,
+      "id": "wha0te",
+      "type": "bvg",
+      "col": 4,
+      "row": 5,
       "cols": 4,
-      "rows": 3,
-      "options": {},
-      "style": {
-        "border": false
+      "rows": 1,
+      "options": {
+        "stop": "Otto-Suhr-Allee/Leibnizstr.",
+        "line": "101",
+        "direction": "Mommsentrasse",
+        "count": 5
+      }
+    },
+    {
+      "id": "wk3jbm",
+      "type": "bvg",
+      "col": 4,
+      "row": 4,
+      "cols": 4,
+      "rows": 1,
+      "options": {
+        "stop": "Otto-Suhr-Alle/Leibnitzstrasse",
+        "line": "M45",
+        "direction": "Schloss charlottenburg",
+        "count": 5
       }
     }
   ]
