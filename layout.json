@@ -93,7 +93,10 @@
       "row": 4,
       "cols": 4,
       "rows": 2,
-      "options": {}
+      "options": {},
+      "style": {
+        "border": false
+      }
     }
   ]
 }
