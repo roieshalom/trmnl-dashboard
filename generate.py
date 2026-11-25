@@ -123,13 +123,19 @@ def wrap_text(draw, text, font, max_w):
 
 
 def fit_wrapped(draw, text, max_w, max_h, style="regular", start=40, mn=11, lh_mult=1.15):
-    """Largest font whose word-wrapped text fits the box; returns (font, lines, line_h)."""
+    """Largest font whose word-wrapped text fits the box; returns (font, lines, line_h).
+    Both dimensions are enforced: a single word that can't be broken (e.g. the
+    quote-marked „Ich") must still fit max_w, or the font shrinks. Otherwise a
+    tall-but-narrow tile would pick a big font to fill the height and let a long
+    word spill sideways into the next tile -- worse with the device's wider
+    DejaVu font than with Arial in the Mac preview."""
     size = int(start)
     while size >= mn:
         f = load_font(style, size)
         line_h = text_wh(draw, "Ag", f)[1] * lh_mult
         lines = wrap_text(draw, text, f, max_w)
-        if len(lines) * line_h <= max_h:
+        widest = max((text_wh(draw, ln, f)[0] for ln in lines), default=0)
+        if len(lines) * line_h <= max_h and widest <= max_w:
             return f, lines, line_h
         size -= 2
     f = load_font(style, mn)
