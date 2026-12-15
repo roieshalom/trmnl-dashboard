@@ -49,9 +49,21 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: deploy
-          # Re-apply the Worker's secrets on every deploy. A plain `wrangler
-          # deploy` was leaving the Worker without them, which silently broke
-          # the rebuild trigger. Values come from the repo secrets below.
+
+      - name: Re-apply the Worker's secrets
+        if: env.HAS_CF == 'true'
+        # Must run AFTER deploy, not before: wrangler refuses to edit secrets
+        # unless the Worker's latest version is the one currently deployed
+        # ("Secret edit failed … latest version isn't currently deployed"). The
+        # deploy step above makes the latest version live, so `secret bulk` here
+        # succeeds. We still re-apply every run because a plain deploy was
+        # leaving the Worker without them, silently breaking the rebuild trigger.
+        # No `command:` here, so this step only uploads secrets (no second deploy).
+        uses: cloudflare/wrangler-action@v3
+        with:
+          wranglerVersion: "4"
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           secrets: |
             GH_DISPATCH_TOKEN
             CRON_KEY
