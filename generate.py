@@ -637,54 +637,68 @@ def _draw_cal_week(d, x, y, w, h, events, today, lang="en",
         by_day[e["date"]].append(e)
 
     monday = today - timedelta(days=today.weekday())
-    rows = []                                 # (kind, text, struck)
+    groups = []                               # (weekday_label, [titles], struck)
     for i in range(7):
         day = monday + timedelta(days=i)
         evs = sorted(by_day.get(day, []), key=lambda e: (e["time"] or ""))
         if not evs:
             continue
-        struck = day < today
-        rows.append(("day", WD[lang][i], False))  # never strike the weekday
-        for e in evs:
-            rows.append(("event", e["title"], struck))
-        rows.append(("sep", "", False))
-    if rows and rows[-1][0] == "sep":
-        rows.pop()
-    if not rows:
+        groups.append((WD[lang][i], [e["title"] for e in evs], day < today))
+    if not groups:
         f = fit_font(d, L("no_week", lang), w, h * 0.3, "regular", start=h * 0.2)
         draw_line(d, L("no_week", lang), x, y, w, f, "left")
         return
 
     lh_mult = min(2.5, max(0.9, lh_mult))     # ignore pathological overrides
+    indent = 14
 
-    def fits_w(sz):
+    # Long titles wrap onto several lines instead of forcing the whole view to
+    # shrink to fit the longest one on a single line -- that single-line rule
+    # was why a bigger Text size "did nothing": one long event capped it.
+    def layout_lines(sz):
+        """Visual lines (kind, text, struck) with titles wrapped to width, or
+        None if a weekday header or an unbreakable word can't fit the width."""
         fb, fr = load_font("bold", sz), load_font("regular", sz)
-        for k, t, _ in rows:
-            if k == "sep":
-                continue
-            ff = fb if k == "day" else fr
-            if text_wh(d, t, ff)[0] > (w if k == "day" else w - 14):
-                return False
-        return True
+        out = []
+        for label, titles, struck in groups:
+            if text_wh(d, label, fb)[0] > w:
+                return None
+            out.append(("day", label, False))
+            for t in titles:
+                for wl in wrap_text(d, t, fr, w - indent):
+                    if text_wh(d, wl, fr)[0] > w - indent:
+                        return None
+                    out.append(("event", wl, struck))
+            out.append(("sep", "", False))
+        if out and out[-1][0] == "sep":
+            out.pop()
+        return out
 
-    def total_h(sz):
+    def total_h(sz, lines):
         th = text_wh(d, "Ag", load_font("regular", sz))[1]
         lh = th * lh_mult
-        return sum((lh * 0.55 if k == "sep" else lh) for k, _, _ in rows)
+        return sum((lh * 0.55 if k == "sep" else lh) for k, _, _ in lines)
 
-    # Largest size that fits every line's width and the stacked height. With a
-    # size_override we honour it but still shrink if it would overflow.
-    size = size_override if size_override else max(12, int(h * 0.24))
-    while size > 9 and not (fits_w(size) and total_h(size) <= h):
+    # Largest size whose wrapped lines fit the box. A size_override is honoured
+    # but still shrinks if even wrapped it would overflow the tile height.
+    size = size_override if size_override else max(12, int(h * 0.26))
+    lines = None
+    while size > 9:
+        ls = layout_lines(size)
+        if ls is not None and total_h(size, ls) <= h:
+            lines = ls
+            break
         size -= 1
-    size = max(9, size)
+    if lines is None:
+        size = 9
+        lines = layout_lines(9) or []
 
     fb, fr = load_font("bold", size), load_font("regular", size)
     th = text_wh(d, "Ag", fr)[1]
     line_h = th * lh_mult
     sep_h = line_h * 0.55
 
-    total = total_h(size)
+    total = total_h(size, lines)
     if valign == "middle":
         cy = y + max(0, (h - total) / 2)
     elif valign == "bottom":
@@ -692,14 +706,14 @@ def _draw_cal_week(d, x, y, w, h, events, today, lang="en",
     else:
         cy = y
 
-    for k, t, struck in rows:
+    for k, t, struck in lines:
         if k == "sep":
             yy = int(cy + sep_h / 2)
             d.line((x, yy, x + w, yy), fill=0, width=1)
             cy += sep_h
         else:
             font = fb if k == "day" else fr
-            tx = x if k == "day" else x + 14
+            tx = x if k == "day" else x + indent
             d.text((tx, cy), t, font=font, fill=0)
             if struck:
                 tw, _ = text_wh(d, t, font)
