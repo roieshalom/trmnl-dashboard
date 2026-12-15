@@ -620,8 +620,15 @@ def get_calendar(now):
         return None, "Calendar unavailable"
 
 
-def _draw_cal_week(d, x, y, w, h, events, today, lang="en"):
-    """Weekly view: German weekday headers, events below, past days struck."""
+def _draw_cal_week(d, x, y, w, h, events, today, lang="en",
+                   lh_mult=1.2, valign="top", size_override=0):
+    """Weekly view: weekday headers, events below, past days struck.
+
+    Text size is independent of the gaps. The font grows to fill the box
+    (bounded by the tile width and height), and line spacing follows the font
+    (text height x the line-height multiplier). The old version set the line
+    height to tile_height / number_of_rows, which stretched a few rows across
+    the whole tile -- big gaps -- while the width-limited font stayed small."""
     from collections import defaultdict
     by_day = defaultdict(list)
     for e in events:
@@ -648,10 +655,9 @@ def _draw_cal_week(d, x, y, w, h, events, today, lang="en"):
         draw_line(d, L("no_week", lang), x, y, w, f, "left")
         return
 
-    line_h = h / len(rows)
-    size = max(10, int(line_h * 0.82))
+    lh_mult = min(2.5, max(0.9, lh_mult))     # ignore pathological overrides
 
-    def fits(sz):
+    def fits_w(sz):
         fb, fr = load_font("bold", sz), load_font("regular", sz)
         for k, t, _ in rows:
             if k == "sep":
@@ -661,24 +667,45 @@ def _draw_cal_week(d, x, y, w, h, events, today, lang="en"):
                 return False
         return True
 
-    while size > 10 and not fits(size):
-        size -= 1
-    fb, fr = load_font("bold", size), load_font("regular", size)
+    def total_h(sz):
+        th = text_wh(d, "Ag", load_font("regular", sz))[1]
+        lh = th * lh_mult
+        return sum((lh * 0.55 if k == "sep" else lh) for k, _, _ in rows)
 
-    cy = y
+    # Largest size that fits every line's width and the stacked height. With a
+    # size_override we honour it but still shrink if it would overflow.
+    size = size_override if size_override else max(12, int(h * 0.24))
+    while size > 9 and not (fits_w(size) and total_h(size) <= h):
+        size -= 1
+    size = max(9, size)
+
+    fb, fr = load_font("bold", size), load_font("regular", size)
+    th = text_wh(d, "Ag", fr)[1]
+    line_h = th * lh_mult
+    sep_h = line_h * 0.55
+
+    total = total_h(size)
+    if valign == "middle":
+        cy = y + max(0, (h - total) / 2)
+    elif valign == "bottom":
+        cy = y + max(0, h - total)
+    else:
+        cy = y
+
     for k, t, struck in rows:
         if k == "sep":
-            yy = int(cy + line_h / 2)
+            yy = int(cy + sep_h / 2)
             d.line((x, yy, x + w, yy), fill=0, width=1)
+            cy += sep_h
         else:
             font = fb if k == "day" else fr
             tx = x if k == "day" else x + 14
             d.text((tx, cy), t, font=font, fill=0)
             if struck:
-                tw, th = text_wh(d, t, font)
+                tw, _ = text_wh(d, t, font)
                 sy = int(cy + th / 2)
                 d.line((tx, sy, tx + tw, sy), fill=0, width=2)
-        cy += line_h
+            cy += line_h
 
 
 def draw_calendar(d, rect, opts, ctx, style):
@@ -688,6 +715,7 @@ def draw_calendar(d, rect, opts, ctx, style):
     align = style.get("align", "left")
     valign = style.get("valign", "top")
     lh_mult = float(style.get("line_height", 1.25))
+    size_override = int(style.get("size") or 0)
     events, err = ctx.get("calendar", (None, "…"))
     today = ctx["now"].date()
 
@@ -705,7 +733,8 @@ def draw_calendar(d, rect, opts, ctx, style):
         return
 
     if mode == "week":
-        _draw_cal_week(d, x, top, w, avail, events or [], today, lang)
+        _draw_cal_week(d, x, top, w, avail, events or [], today, lang,
+                       lh_mult, valign, size_override)
         return
 
     evs = sorted([e for e in (events or []) if e["date"] == today],
@@ -716,12 +745,22 @@ def draw_calendar(d, rect, opts, ctx, style):
         return
     lines = [(f"{e['time']}  {e['title']}" if e["time"] else f"• {e['title']}")
              for e in evs[:int(opts.get("max", 6))]]
-    line_h = avail / max(1, len(lines))
-    f = None
-    for ln in lines:
-        ff = fit_font(d, ln, w, line_h * 0.82, "regular", start=line_h * 0.82)
-        if f is None or ff.size < f.size:
-            f = ff
+    lh_mult = min(2.5, max(0.9, lh_mult))      # ignore pathological overrides
+
+    def _fits_w(sz):
+        ff = load_font("regular", sz)
+        return all(text_wh(d, ln, ff)[0] <= w for ln in lines)
+
+    def _total_h(sz):
+        return text_wh(d, "Ag", load_font("regular", sz))[1] * lh_mult * len(lines)
+
+    # Grow the font to fill the box (bounded by width and stacked height), the
+    # same way as the week view, so a couple of events read large with tight
+    # spacing instead of tiny text spread across the tile.
+    size = size_override if size_override else max(12, int(avail * 0.9 / max(1, len(lines))))
+    while size > 9 and not (_fits_w(size) and _total_h(size) <= avail):
+        size -= 1
+    f = load_font("regular", max(9, size))
     lh = text_wh(d, "Ag", f)[1] * lh_mult
     draw_block(d, lines, x, top, w, avail, f, lh, align, valign)
 

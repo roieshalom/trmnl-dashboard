@@ -64,10 +64,10 @@
         "mode": "week"
       },
       "style": {
-        "line_height": 0.05,
+        "line_height": 1.15,
         "border": false,
         "invert": true,
-        "title_gap": 40
+        "title_gap": 14
       }
     },
     {

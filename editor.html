@@ -343,7 +343,7 @@ function showInspector(){
   sTitleGap.value=st.title_gap||'';
   const simple=(w.type==='date'||w.type==='text');
   rowWeight.style.display=simple?'flex':'none';
-  rowSize.style.display=simple?'flex':'none';
+  rowSize.style.display=(simple||w.type==='calendar')?'flex':'none';
 }
 function updateCurrent(){
   const w=current(); if(!w) return;
@@ -363,10 +363,8 @@ function updateCurrent(){
   if(sAlign.value!=='left') st.align=sAlign.value;
   if(sVAlign.value!=='top') st.valign=sVAlign.value;
   const lh=+sLH.value; if(lh>0) st.line_height=lh;
-  if(simple){
-    if(sWeight.value!==(w.type==='date'?'bold':'regular')) st.weight=sWeight.value;
-    const sz=+sSize.value||0; if(sz>0) st.size=sz;
-  }
+  if(simple && sWeight.value!==(w.type==='date'?'bold':'regular')) st.weight=sWeight.value;
+  if(simple||w.type==='calendar'){ const sz=+sSize.value||0; if(sz>0) st.size=sz; }
   const pad=+sPad.value; if(!isNaN(pad) && pad!==12) st.pad=pad;
   if(sBorder.value==='on') st.border=true; else if(sBorder.value==='off') st.border=false;
   if(sInvert.checked) st.invert=true;
