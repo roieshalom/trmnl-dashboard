@@ -64,8 +64,8 @@
         "mode": "week"
       },
       "style": {
-        "line_height": 1.15,
-        "size": 4,
+        "line_height": 1.7,
+        "size": 28,
         "border": false,
         "invert": true,
         "title_gap": 14
@@ -74,29 +74,29 @@
     {
       "id": "wqv72b",
       "type": "quote",
-      "col": 0,
-      "row": 3,
-      "cols": 4,
-      "rows": 3,
-      "options": {},
-      "style": {
-        "lang": "de",
-        "align": "center",
-        "valign": "middle",
-        "border": false,
-        "invert": true
-      }
-    },
-    {
-      "id": "wedmir",
-      "type": "daily_pun",
       "col": 4,
       "row": 4,
       "cols": 4,
       "rows": 2,
       "options": {},
       "style": {
+        "lang": "de",
+        "align": "center",
+        "valign": "middle",
         "border": false
+      }
+    },
+    {
+      "id": "wedmir",
+      "type": "daily_pun",
+      "col": 0,
+      "row": 3,
+      "cols": 4,
+      "rows": 3,
+      "options": {},
+      "style": {
+        "border": false,
+        "invert": true
       }
     }
   ]
