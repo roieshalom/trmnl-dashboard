@@ -65,6 +65,7 @@
       },
       "style": {
         "line_height": 1.15,
+        "size": 4,
         "border": false,
         "invert": true,
         "title_gap": 14
