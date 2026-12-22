@@ -547,6 +547,93 @@ def draw_moon(d, rect, opts, ctx, style):
         _moon_text(d, x, ty, w, (y + h) - ty, name, sub, align, "top")
 
 
+# --- Countdown (days until a date; defaults to the next Eurovision) ---------
+def draw_countdown(d, rect, opts, ctx, style):
+    """Big "days until" number with a label beneath. Options:
+    date (YYYY-MM-DD target), label (line under the number), sub (small line).
+    Defaults target the Eurovision 2027 grand final."""
+    from datetime import date as _date
+    x, y, w, h = rect
+    lang = style.get("lang", "en")
+    align = style.get("align", "center")
+    valign = style.get("valign", "middle")
+    today = ctx["now"].date()
+
+    target = None
+    try:
+        parts = [int(v) for v in str(opts.get("date", "2027-05-15")).split("-")]
+        target = _date(parts[0], parts[1], parts[2])
+    except Exception:
+        target = None
+
+    if target is None:
+        big, label = "?", opts.get("label", "")
+    else:
+        days = (target - today).days
+        if days > 0:
+            big = str(days)
+            label = opts.get("label") or (
+                "Tage bis Eurovision" if lang == "de" else "days until Eurovision")
+        elif days == 0:
+            big = "Heute!" if lang == "de" else "Today!"
+            label = opts.get("label") or "Eurovision"
+        else:
+            big = "\u2713"                       # already happened
+            label = opts.get("label") or (
+                "Eurovision vorbei" if lang == "de" else "Eurovision over")
+
+    sub = str(opts.get("sub", "")).strip()
+    has_sub = bool(sub)
+    gap = max(2, int(h * 0.04))
+
+    # Wide, short tile -> banner: big number on the left, label + sub stacked on
+    # its right. Otherwise stack them centred. A short strip wastes its height on
+    # three stacked lines, so the banner keeps the number large.
+    if w >= h * 1.6:
+        nf = fit_font(d, big, int(w * 0.5), h, "bold", start=h)
+        nw = text_wh(d, big, nf)[0]
+        nh = text_wh(d, big, nf)[1]
+        d.text((x, y + (h - nh) // 2), big, font=nf, fill=0)
+        tx = x + nw + max(10, int(w * 0.04))
+        tw = (x + w) - tx
+        lf = fit_font(d, label, tw, h * 0.42, "bold", start=h * 0.42) if label else None
+        lh = text_wh(d, label, lf)[1] if label else 0
+        sf = fit_font(d, sub, tw, h * 0.3, "regular", start=h * 0.3) if has_sub else None
+        sh = text_wh(d, sub, sf)[1] if has_sub else 0
+        total = lh + (gap + sh if has_sub else 0)
+        ty = y + max(0, (h - total) // 2)
+        if label:
+            draw_line(d, label, tx, ty, tw, lf, "left")
+            ty += lh + gap
+        if has_sub:
+            draw_line(d, sub, tx, ty, tw, sf, "left")
+        return
+
+    nf = fit_font(d, big, w, h * (0.5 if has_sub else 0.6), "bold",
+                  start=h * (0.5 if has_sub else 0.6))
+    nh = text_wh(d, big, nf)[1]
+    lf = fit_font(d, label, w, h * 0.22, "regular", start=h * 0.22) if label else None
+    lh = text_wh(d, label, lf)[1] if label else 0
+    sf = fit_font(d, sub, w, h * 0.16, "regular", start=h * 0.16) if has_sub else None
+    sh = text_wh(d, sub, sf)[1] if has_sub else 0
+
+    total = nh + (gap + lh if label else 0) + (gap + sh if has_sub else 0)
+    if valign == "middle":
+        cy = y + max(0, (h - total) // 2)
+    elif valign == "bottom":
+        cy = y + max(0, h - total)
+    else:
+        cy = y
+
+    draw_line(d, big, x, cy, w, nf, align)
+    cy += nh + gap
+    if label:
+        draw_line(d, label, x, cy, w, lf, align)
+        cy += lh + gap
+    if has_sub:
+        draw_line(d, sub, x, cy, w, sf, align)
+
+
 def draw_image(d, rect, opts, ctx, style):
     """Fetch an image, dither it to crisp 1-bit, and fit it to the box."""
     x, y, w, h = rect
@@ -972,6 +1059,7 @@ WIDGETS = {
     "daily_pun": draw_daily_pun,
     "quote": draw_quote,
     "moon": draw_moon,
+    "countdown": draw_countdown,
     "image": draw_image,
     "calendar": draw_calendar,
     "bvg": draw_bvg,

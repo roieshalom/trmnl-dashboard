@@ -90,6 +90,7 @@
             <option value="daily_pun">Daily joke (EN)</option>
             <option value="quote">Motto of the day (DE)</option>
             <option value="moon">Moon phase</option>
+            <option value="countdown">Countdown (days until)</option>
             <option value="image">Image (daily)</option>
             <option value="calendar">Calendar (today)</option>
             <option value="bvg">BVG departures</option>
@@ -107,6 +108,9 @@
         <div class="row" id="rowBvgLine"><label>Line</label><input id="bLine" placeholder="e.g. U8 (optional)"></div>
         <div class="row" id="rowBvgDir"><label>Direction</label><input id="bDir" placeholder="dest contains (optional)"></div>
         <div class="row" id="rowBvgCount"><label>Count</label><input id="bCount" type="number" min="1" max="10" placeholder="3"></div>
+        <div class="row" id="rowCdDate"><label>Target date</label><input id="cdDate" type="date"></div>
+        <div class="row" id="rowCdLabel"><label>Label</label><input id="cdLabel" placeholder="days until Eurovision"></div>
+        <div class="row" id="rowCdSub"><label>Sub-label</label><input id="cdSub" placeholder="15 May 2027 · Burgas"></div>
         <div class="grid4">
           <div class="cell"><label>Column</label><input id="wCol" type="number" min="0"></div>
           <div class="cell"><label>Row</label><input id="wRow" type="number" min="0"></div>
@@ -195,7 +199,7 @@ function drawGrid(){
     l.style.cssText=`left:0;top:${r*ch}px;width:${STAGE_W}px;height:1px`; stage.appendChild(l); }
 }
 
-const TYPE_LABEL = {date:'Date', weather_now:'Weather', weather_forecast:'Forecast', text:'Text', daily_pun:'Pun', quote:'Motto', moon:'Moon', image:'Image', calendar:'Calendar', bvg:'BVG'};
+const TYPE_LABEL = {date:'Date', weather_now:'Weather', weather_forecast:'Forecast', text:'Text', daily_pun:'Pun', quote:'Motto', moon:'Moon', countdown:'Countdown', image:'Image', calendar:'Calendar', bvg:'BVG'};
 
 // Live data so the wireframe shows real values (not just labels).
 let wx = null;
@@ -237,6 +241,10 @@ function widgetText(w){
   if(w.type==='daily_pun') return 'Joke of the day (flip to preview)';
   if(w.type==='quote') return 'Motto des Tages (flip to preview)';
   if(w.type==='moon') return 'Moon phase (flip to preview)';
+  if(w.type==='countdown'){ const ds=(w.options&&w.options.date)||'2027-05-15';
+    const days=Math.ceil((new Date(ds+'T00:00:00')-new Date())/86400000);
+    const lab=(w.options&&w.options.label)||'days until Eurovision';
+    return (isNaN(days)?'?':days)+'  '+lab; }
   if(w.type==='image') return ((w.options&&w.options.source)==='url'?'Custom image':'Daily photo')+' (flip to preview)';
   if(w.type==='calendar') return "Today's events (flip to preview)";
   if(w.type==='bvg') return ((w.options&&w.options.line)||'BVG')+' departures (flip to preview)';
@@ -329,6 +337,11 @@ function showInspector(){
   bLine.value=(w.options&&w.options.line)||'';
   bDir.value=(w.options&&w.options.direction)||'';
   bCount.value=(w.options&&w.options.count)||'';
+  const isCd=w.type==='countdown';
+  rowCdDate.style.display=rowCdLabel.style.display=rowCdSub.style.display=isCd?'flex':'none';
+  cdDate.value=(w.options&&w.options.date)||'';
+  cdLabel.value=(w.options&&w.options.label)||'';
+  cdSub.value=(w.options&&w.options.sub)||'';
   const st=w.style||{};
   sLang.value=st.lang||'en';
   rowLang.style.display=(w.type==='image'||w.type==='bvg')?'none':'flex';
@@ -356,6 +369,7 @@ function updateCurrent(){
   else if(w.type==='image') w.options={source:iSource.value, url:iSource.value==='url'?(iUrl.value||''):undefined, contrast:iContrast.checked};
   else if(w.type==='calendar') w.options={mode:iCalMode.value};
   else if(w.type==='bvg') w.options={stop:bStop.value, line:bLine.value||undefined, direction:bDir.value||undefined, count:+bCount.value||3};
+  else if(w.type==='countdown') w.options={date:cdDate.value||'2027-05-15', label:cdLabel.value||undefined, sub:cdSub.value||undefined};
   else w.options={};
   const simple=(w.type==='date'||w.type==='text');
   const st={};
@@ -373,7 +387,7 @@ function updateCurrent(){
   drawWidgets(); showInspector();
 }
 ['change','input'].forEach(ev=>{
-  [wType,wCol,wRow,wCols,wRows,wFormat,wContent,iSource,iUrl,iContrast,iCalMode,bStop,bLine,bDir,bCount,sLang,sAlign,sVAlign,sLH,sWeight,sSize,sPad,sBorder,sInvert,sTitleGap].forEach(el=>el.addEventListener(ev, updateCurrent));
+  [wType,wCol,wRow,wCols,wRows,wFormat,wContent,iSource,iUrl,iContrast,iCalMode,bStop,bLine,bDir,bCount,cdDate,cdLabel,cdSub,sLang,sAlign,sVAlign,sLH,sWeight,sSize,sPad,sBorder,sInvert,sTitleGap].forEach(el=>el.addEventListener(ev, updateCurrent));
 });
 btnDelete.onclick=()=>{ layout.widgets=layout.widgets.filter(w=>w.id!==selected); selected=null;
   drawWidgets(); showInspector(); setStatus('Deleted'); };

@@ -92,11 +92,30 @@
       "col": 0,
       "row": 3,
       "cols": 4,
-      "rows": 3,
+      "rows": 2,
       "options": {},
       "style": {
         "border": false,
         "invert": true
+      }
+    },
+    {
+      "id": "wesc01",
+      "type": "countdown",
+      "col": 0,
+      "row": 5,
+      "cols": 4,
+      "rows": 1,
+      "options": {
+        "date": "2027-05-15",
+        "label": "Tage bis Eurovision",
+        "sub": "15. Mai 2027 · Burgas"
+      },
+      "style": {
+        "lang": "de",
+        "align": "center",
+        "valign": "middle",
+        "border": false
       }
     }
   ]
