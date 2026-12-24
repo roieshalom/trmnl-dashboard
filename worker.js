@@ -6,25 +6,25 @@
 //    (Boundaries are on the minute, the same wall-clock moment in every
 //    timezone, so UTC math is correct for Berlin too.)
 //
-// 2. scheduled(): A Cloudflare Cron Trigger fires every 30 minutes and tells
-//    the GitHub Action to regenerate the dashboard. GitHub's own cron is
-//    unreliable (it silently drops most scheduled runs), so Cloudflare's
-//    reliable cron does the poking instead. Needs a GitHub token in the
-//    GH_DISPATCH_TOKEN secret (set in the Cloudflare dashboard).
+// 2. /__rebuild:   An external scheduler (cron-job.org) hits this endpoint
+//    at :27 and :57 to tell the GitHub Action to regenerate the dashboard.
+//    It must send the CRON_KEY secret in the "x-cron-key" header. The
+//    GH_DISPATCH_TOKEN secret authorizes the workflow_dispatch to GitHub.
+//    scheduled() is deliberately a no-op (see below) so a stray Cloudflare
+//    cron trigger can't fire a second, redundant rebuild.
 
 const GH_REPO = "roieshalom/trmnl-dashboard";
 const GH_WORKFLOW = "update.yml";
 
-// The external scheduler sometimes fires a single slot twice (seen ~44s
-// apart), launching two GitHub Actions runs for the same half-hour. Real
-// slots are 30 min apart, so a 10-minute cooldown collapses a double-fire
-// into one dispatch without ever skipping a legitimate rebuild.
-const REBUILD_COOLDOWN_S = 600;
-const REBUILD_MARKER = "https://trmnl-dashboard.internal/last-rebuild";
-
 export default {
+  // Intentionally dormant. Regeneration is driven solely by an external
+  // scheduler (cron-job.org) hitting /__rebuild. A leftover Cloudflare Cron
+  // Trigger was ALSO firing this handler, which dispatched a second,
+  // redundant Actions run ~50s after each real one. We no longer rebuild
+  // here, so even if that cron trigger still exists it does nothing. (Delete
+  // the trigger in the Cloudflare dashboard → Worker → Triggers to tidy up.)
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(triggerRebuild(env));
+    // no-op
   },
 
   async fetch(request, env) {
@@ -112,20 +112,6 @@ function inQuietWindow() {
 
 async function triggerRebuild(env) {
   if (!env.GH_DISPATCH_TOKEN) return "no GH_DISPATCH_TOKEN secret";
-
-  // De-dupe near-simultaneous triggers (per Cloudflare data center) so a
-  // double-firing scheduler doesn't launch two runs. Set the marker BEFORE
-  // dispatching to close the race; clear it again if the dispatch fails so
-  // the next trigger can still retry this slot.
-  const cache = caches.default;
-  if (await cache.match(REBUILD_MARKER)) return "skipped (cooldown)";
-  await cache.put(
-    REBUILD_MARKER,
-    new Response("1", {
-      headers: { "Cache-Control": `max-age=${REBUILD_COOLDOWN_S}` },
-    })
-  );
-
   const res = await fetch(
     `https://api.github.com/repos/${GH_REPO}/actions/workflows/${GH_WORKFLOW}/dispatches`,
     {
@@ -142,8 +128,6 @@ async function triggerRebuild(env) {
   );
   // GitHub returns 204 No Content on success. Surface anything else.
   if (res.status === 204) return "ok (204)";
-  // Dispatch failed: clear the cooldown so the next trigger can retry.
-  await cache.delete(REBUILD_MARKER);
   const body = await res.text().catch(() => "");
   return `HTTP ${res.status} ${body.slice(0, 300)}`;
 }
