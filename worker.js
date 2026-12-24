@@ -42,6 +42,22 @@ export default {
       return new Response(`rebuild: ${result}\n`, { status: 200 });
     }
 
+    // Keep the rendered calendar private. The device sends its Access-Token
+    // header on every poll (the key it got from /api/setup), so gating these
+    // paths on it blocks browsers, crawlers and anyone with just the URL,
+    // while the device keeps working untouched. The device's own image uses
+    // an unguessable content-hashed name (trmnl-<hash>.png) that only the
+    // gated /api/display reveals, so that stays open for the device to fetch.
+    //   - Default token matches what /api/setup hands out; set a DEVICE_TOKEN
+    //     secret (and re-provision the device) to rotate to a real secret.
+    const GATED = ["/api/display", "/api/setup", "/images/latest.png"];
+    if (GATED.includes(url.pathname)) {
+      const expected = env.DEVICE_TOKEN || "trmnl-static-key";
+      if (request.headers.get("Access-Token") !== expected) {
+        return new Response("forbidden\n", { status: 403 });
+      }
+    }
+
     if (url.pathname === "/api/display") {
       // Pull the generated JSON from the static assets.
       const assetRes = await env.ASSETS.fetch(
