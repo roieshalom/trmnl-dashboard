@@ -16,13 +16,15 @@
   // The public/_headers file controls Content-Type and caching.
   //
   // `binding` lets worker.js read the static files (env.ASSETS).
-  // `run_worker_first` makes the Worker handle /api/display before the
-  // static file is served, so it can rewrite refresh_rate; every other
+  // `run_worker_first` makes the Worker handle these paths before the static
+  // file is served. /api/display needs it to rewrite refresh_rate; the others
+  // are listed so the Worker's Access-Token gate runs on them (otherwise the
+  // static asset is served directly and the gate is bypassed). Every other
   // path still goes straight to the static asset.
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
-    "run_worker_first": ["/api/display"]
+    "run_worker_first": ["/api/display", "/api/setup", "/images/latest.png"]
   }
 
   // Regeneration is triggered by an EXTERNAL scheduler (e.g. cron-job.org)
