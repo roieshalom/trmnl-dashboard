@@ -15,6 +15,13 @@
 const GH_REPO = "roieshalom/trmnl-dashboard";
 const GH_WORKFLOW = "update.yml";
 
+// The external scheduler sometimes fires a single slot twice (seen ~44s
+// apart), launching two GitHub Actions runs for the same half-hour. Real
+// slots are 30 min apart, so a 10-minute cooldown collapses a double-fire
+// into one dispatch without ever skipping a legitimate rebuild.
+const REBUILD_COOLDOWN_S = 600;
+const REBUILD_MARKER = "https://trmnl-dashboard.internal/last-rebuild";
+
 export default {
   async scheduled(event, env, ctx) {
     ctx.waitUntil(triggerRebuild(env));
@@ -105,6 +112,20 @@ function inQuietWindow() {
 
 async function triggerRebuild(env) {
   if (!env.GH_DISPATCH_TOKEN) return "no GH_DISPATCH_TOKEN secret";
+
+  // De-dupe near-simultaneous triggers (per Cloudflare data center) so a
+  // double-firing scheduler doesn't launch two runs. Set the marker BEFORE
+  // dispatching to close the race; clear it again if the dispatch fails so
+  // the next trigger can still retry this slot.
+  const cache = caches.default;
+  if (await cache.match(REBUILD_MARKER)) return "skipped (cooldown)";
+  await cache.put(
+    REBUILD_MARKER,
+    new Response("1", {
+      headers: { "Cache-Control": `max-age=${REBUILD_COOLDOWN_S}` },
+    })
+  );
+
   const res = await fetch(
     `https://api.github.com/repos/${GH_REPO}/actions/workflows/${GH_WORKFLOW}/dispatches`,
     {
@@ -121,6 +142,8 @@ async function triggerRebuild(env) {
   );
   // GitHub returns 204 No Content on success. Surface anything else.
   if (res.status === 204) return "ok (204)";
+  // Dispatch failed: clear the cooldown so the next trigger can retry.
+  await cache.delete(REBUILD_MARKER);
   const body = await res.text().catch(() => "");
   return `HTTP ${res.status} ${body.slice(0, 300)}`;
 }
